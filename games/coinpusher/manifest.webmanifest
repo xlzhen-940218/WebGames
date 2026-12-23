@@ -1,0 +1,20 @@
+{
+  "name": "3D 推币机 · Coin Pusher",
+  "short_name": "3D 推币机",
+  "description": "用物理把成堆的硬币推向前沿。特殊币、彩票、道具、大奖池与四台主题机台。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#080402",
+  "theme_color": "#160c06",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

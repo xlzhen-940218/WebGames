@@ -55,6 +55,13 @@ const gameData = [
         description: '加减乘除算术冲关！从个位数到三位数，75关极速挑战，锻炼脑力与心算手速。',
         link: 'games/shuxue.html',
         date: '2026-09-14'
+    },
+    {
+        cover: 'images/coinpusher.png',
+        title: '3D 推币机',
+        description: 'Three.js + Rapier 物理驱动的 3D 推币机：厚实硬币堆、特殊收藏大金大红、道具与大奖池，支持手机竖屏单手游玩。',
+        link: 'games/coinpusher/index.html',
+        date: '2026-12-23'
     }
 ];
 
