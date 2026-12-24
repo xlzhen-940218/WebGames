@@ -59,7 +59,7 @@ const gameData = [
     {
         cover: 'images/coinpusher.png',
         title: '3D 推币机',
-        description: 'Three.js + Rapier 物理驱动的 3D 推币机：厚实硬币堆、特殊收藏大金大红、道具与大奖池，支持手机竖屏单手游玩。',
+        description: 'Three.js + Rapier 物理驱动的 3D 推币机：厚实硬币堆、80% 有效出币口、紫金红三级珍宝收藏馆（1800+ 件现实珍稀物品）、道具与大奖池，支持手机竖屏单手游玩与全屏沉浸模式。',
         link: 'games/coinpusher/index.html',
         date: '2026-12-23'
     }
