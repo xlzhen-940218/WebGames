@@ -1,7 +1,7 @@
 {
   "name": "3D Coin Pusher · 3D 推币机",
   "short_name": "Coin Pusher",
-  "description": "Push a whole mountain of coins over the edge with real physics. Special coins, tickets, items, a jackpot pool and four themed machines.",
+  "description": "Push a whole mountain of coins over the edge with real physics. Special coins, tickets, items, a jackpot pool and ten themed machines.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
