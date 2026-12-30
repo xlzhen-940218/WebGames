@@ -1,667 +1,1060 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>精美拼图游戏 (改进版)</title>
-    <style>
-        /* CSS 样式部分 */
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            background-color: #f4f7f6;
-            margin: 0;
-            padding: 20px;
-            min-height: 100vh;
-            box-sizing: border-box;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>美少女拼图 · 1080P 横屏艺术画廊</title>
+<style>
+  :root {
+    --bg: radial-gradient(circle at 18% 12%, #311d42 0%, #161026 55%, #0b0814 100%);
+    --panel: rgba(28, 20, 46, 0.88);
+    --border: rgba(244, 114, 182, 0.28);
+    --pink: #f472b6;
+    --violet: #c084fc;
+    --gold: #fbbf24;
+    --green: #34d399;
+    --text: #fdf4ff;
+    --muted: #b8a6c9;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+  }
 
-        h1 {
-            color: #333;
-            margin-bottom: 10px;
-            font-size: 2.5em;
-            text-align: center;
-        }
+  /* ===== 强制横屏遮罩（竖屏时阻止游玩并引导横屏 / 一键全屏横屏） ===== */
+  #portraitLock {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    background: radial-gradient(circle at 50% 35%, #2d1842 0%, #0d0817 85%);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 28px;
+    text-align: center;
+  }
+  .rotate-phone {
+    width: 68px;
+    height: 110px;
+    border: 3px solid var(--pink);
+    border-radius: 14px;
+    position: relative;
+    box-shadow: 0 0 28px rgba(244, 114, 182, 0.45);
+    animation: rotateAnim 2.2s ease-in-out infinite;
+  }
+  .rotate-phone::after {
+    content: '';
+    position: absolute;
+    bottom: 8px; left: 50%;
+    transform: translateX(-50%);
+    width: 18px; height: 3px;
+    border-radius: 2px;
+    background: var(--pink);
+  }
+  @keyframes rotateAnim {
+    0%, 20% { transform: rotate(0deg); }
+    55%, 80% { transform: rotate(-90deg); }
+    100% { transform: rotate(0deg); }
+  }
+  #portraitLock h2 { font-size: 24px; color: #fbcfe8; font-weight: 900; }
+  #portraitLock p { font-size: 14px; color: var(--muted); max-width: 300px; line-height: 1.6; }
 
-        #controls {
-            margin-bottom: 20px;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 15px;
-            align-items: center;
-            justify-content: center;
-            background: #fff;
-            padding: 15px;
-            border-radius: 10px;
-            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
-            width: 100%;
-            max-width: 800px;
-        }
+  @media (orientation: portrait) {
+    #portraitLock { display: flex; }
+    .workspace { visibility: hidden; }
+  }
 
-        button {
-            padding: 10px 20px;
-            border: none;
-            border-radius: 5px;
-            cursor: pointer;
-            font-weight: bold;
-            transition: background-color 0.3s, transform 0.1s;
-            font-size: 1em;
-        }
+  /* ===== 横屏主工作区 ===== */
+  .workspace {
+    width: 100vw;
+    height: 100dvh;
+    display: grid;
+    grid-template-columns: 1fr 276px;
+    gap: 12px;
+    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    overflow: hidden;
+  }
 
-        #startButton {
-            background-color: #28a745;
-            color: white;
-        }
+  /* 左侧 16:9 拼图主舞台 */
+  .stage-col {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    gap: 8px;
+  }
+  .stage-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .home-btn {
+    padding: 6px 13px;
+    border-radius: 999px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--pink);
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .stage-title {
+    font-size: clamp(15px, 2vw, 20px);
+    font-weight: 900;
+    letter-spacing: 2px;
+    background: linear-gradient(135deg, #fbcfe8, #f472b6 50%, #c084fc);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .progress-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .prog-track {
+    width: 80px; height: 6px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.1);
+    overflow: hidden;
+  }
+  .prog-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #f472b6, #c084fc, #fbbf24);
+    transition: width 0.25s;
+  }
 
-        #startButton:hover {
-            background-color: #218838;
-            transform: translateY(-1px);
-        }
+  .board-area {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .board-shell {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    width: 100%;
+    max-height: 100%;
+    max-width: calc((100dvh - 64px) * 16 / 9);
+    border-radius: 14px;
+    overflow: hidden;
+    background: #100a1c;
+    border: 2px solid rgba(244, 114, 182, 0.38);
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65);
+    touch-action: none;
+  }
+  .ghost-bg {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    opacity: 0.16;
+    pointer-events: none;
+  }
+  .puzzle-board {
+    position: absolute;
+    inset: 0;
+  }
+  .hd-loading {
+    position: absolute;
+    top: 10px; right: 10px;
+    z-index: 60;
+    background: rgba(12, 8, 22, 0.82);
+    border: 1px solid var(--pink);
+    color: #fbcfe8;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    backdrop-filter: blur(6px);
+    display: none;
+  }
+  .hd-loading.show { display: block; }
 
-        #hintButton {
-            background-color: #007bff;
-            color: white;
-        }
+  .piece {
+    position: absolute;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.24), 0 3px 10px rgba(0,0,0,0.4);
+    cursor: grab;
+    transition: left 0.16s ease, top 0.16s ease;
+    border-radius: 3px;
+    overflow: hidden;
+    will-change: left, top;
+  }
+  .piece.dragging {
+    cursor: grabbing;
+    z-index: 50 !important;
+    transition: none;
+    transform: scale(1.04);
+    box-shadow: 0 12px 28px rgba(0,0,0,0.7), 0 0 0 2px var(--pink);
+  }
+  .piece.locked {
+    cursor: default;
+    box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.25);
+    z-index: 1;
+  }
+  .piece.hint-glow {
+    box-shadow: 0 0 0 3px var(--gold), 0 0 20px var(--gold) !important;
+    z-index: 40 !important;
+  }
+  .target-slot-hint {
+    position: absolute;
+    border: 3px dashed var(--green);
+    background: rgba(52, 211, 153, 0.22);
+    border-radius: 4px;
+    pointer-events: none;
+    z-index: 35;
+  }
+  .piece-num {
+    position: absolute;
+    top: 3px; left: 3px;
+    background: rgba(0,0,0,0.62);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 1px 4px;
+    border-radius: 4px;
+    pointer-events: none;
+  }
 
-        #hintButton:hover {
-            background-color: #0056b3;
-            transform: translateY(-1px);
-        }
-        
-        #changeImageButton {
-            background-color: #ffc107;
-            color: #333;
-        }
-        
-        #changeImageButton:hover {
-            background-color: #e0a800;
-            transform: translateY(-1px);
-        }
-        
-        #sizeSelect {
-            padding: 8px;
-            border-radius: 5px;
-            border: 1px solid #ccc;
-            font-size: 1em;
-        }
+  /* 右侧紧凑控制栏 */
+  .side-col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .side-col::-webkit-scrollbar { display: none; }
 
-        #game-container {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 40px;
-            background: #fff;
-            padding: 30px;
-            border-radius: 15px;
-            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.15);
-            justify-content: center;
-            width: 100%;
-            max-width: 900px;
-            box-sizing: border-box;
-        }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 10px;
+    backdrop-filter: blur(10px);
+    flex-shrink: 0;
+  }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 7px;
+  }
+  .icon-row { display: flex; gap: 6px; }
+  .icon-btn {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,0.06);
+    color: var(--pink);
+    font-size: 13px;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+  }
 
-        #puzzle-board {
-            border: 5px solid #333;
-            background-color: #e0e0e0;
-            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.2);
-            position: relative;
-            width: 400px; 
-            height: 400px;
-            max-width: 90vw;
-            max-height: 90vw;
-        }
+  .stats-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    text-align: center;
+  }
+  .st {
+    background: rgba(0,0,0,0.28);
+    border-radius: 8px;
+    padding: 5px 2px;
+  }
+  .st b { display: block; font-size: 14px; color: var(--pink); font-variant-numeric: tabular-nums; }
+  .st span { font-size: 10px; color: var(--muted); }
 
-        /* 新的 CSS */
-        .puzzle-piece {
-            position: absolute;
-            background-size: 400px 400px;
-            cursor: move;
-            /* 移除所有过渡效果，使拖动更跟手 */
-            transition: none;
-            border: 1px solid rgba(255, 255, 255, 0.5);
-            box-sizing: border-box;
-            z-index: 10;
-        }
+  .preview-box {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .preview-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .preview-tag {
+    position: absolute;
+    bottom: 5px; right: 6px;
+    background: rgba(12, 8, 22, 0.78);
+    color: #fbcfe8;
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 999px;
+  }
 
-        /* 添加一个特殊的类，用于需要平滑过渡的场景（比如自动归位）*/
-        .puzzle-piece.animated {
-            transition: left 0.3s, top 0.3s;
-        }
-        
-        .puzzle-piece.dragging {
-            z-index: 1000; /* 拖动中的块浮在最上层 */
-            opacity: 0.9;
-            transform: scale(1.05); /* 拖动时稍微放大，增加视觉反馈 */
-            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.3);
-            /* 拖动时也移除过渡效果 */
-            transition: none;
-        }
-        
-        /* 锁定在正确位置的块 */
-        .puzzle-piece.correct {
-            border: 2px solid #28a745;
-            box-shadow: 0 0 15px rgba(40, 167, 69, 0.7);
-            cursor: default;
-            z-index: 5; /* 降低图层，只高于板子，但低于可移动的块 */
-            transition: none; /* 锁定时不需要移动过渡 */
-        }
+  .seg {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 3px;
+    background: rgba(0,0,0,0.32);
+    padding: 3px;
+    border-radius: 9px;
+    margin-bottom: 7px;
+  }
+  .seg button {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    padding: 5px 2px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .seg button.active { background: linear-gradient(135deg, #f472b6, #a855f7); color: #fff; }
 
-        #original-image-container {
-            width: 200px;
-            height: 200px;
-            border: 2px solid #ccc;
-            overflow: hidden;
-            position: relative;
-            border-radius: 8px;
-            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
-            max-width: 90vw;
-            max-height: 90vw;
-        }
-        
-        #original-image-container img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            display: block;
-        }
-        
-        .overlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-color: rgba(0, 0, 0, 0.7);
-            display: none;
-            justify-content: center;
-            align-items: center;
-            z-index: 2000;
-        }
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .slider-row input { flex: 1; accent-color: var(--pink); }
 
-        .modal {
-            background-color: white;
-            padding: 30px;
-            border-radius: 10px;
-            text-align: center;
-            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
-            max-width: 90vw;
-            margin: 20px;
-        }
+  .btn-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .btn {
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,0.06);
+    color: var(--text);
+    padding: 7px 6px;
+    border-radius: 9px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s;
+  }
+  .btn:hover { background: rgba(244,114,182,0.2); border-color: var(--pink); }
+  .btn-primary {
+    grid-column: 1 / -1;
+    background: linear-gradient(135deg, #f472b6, #a855f7);
+    border: none;
+    color: #fff;
+    padding: 9px;
+    font-size: 12px;
+    box-shadow: 0 4px 14px rgba(244,114,182,0.35);
+  }
 
-        .modal h2 {
-            color: #28a745;
-            font-size: 2em;
-            margin-bottom: 20px;
-        }
-        
-        /* 移动端适配 */
-        @media (max-width: 768px) {
-            h1 {
-                font-size: 2em;
-            }
-            
-            #controls {
-                flex-direction: column;
-                gap: 10px;
-                padding: 10px;
-            }
-            
-            #controls > * {
-                width: 100%;
-                text-align: center;
-            }
-            
-            #game-container {
-                flex-direction: column;
-                gap: 20px;
-                padding: 15px;
-            }
-            
-            #puzzle-board {
-                width: 300px;
-                height: 300px;
-            }
-            
-            .puzzle-piece {
-                background-size: 300px 300px;
-            }
-            
-            #original-image-container {
-                width: 150px;
-                height: 150px;
-                align-self: center;
-            }
-            
-            button {
-                padding: 12px 20px;
-                font-size: 1.1em;
-            }
-        }
-        
-        @media (max-width: 480px) {
-            h1 {
-                font-size: 1.8em;
-            }
-            
-            #puzzle-board {
-                width: 250px;
-                height: 250px;
-            }
-            
-            .puzzle-piece {
-                background-size: 250px 250px;
-            }
-            
-            #original-image-container {
-                width: 120px;
-                height: 120px;
-            }
-            
-            body {
-                padding: 10px;
-            }
-        }
-    </style>
+  /* 弹窗（100张分页画廊 / 胜利弹窗） */
+  .modal-bg {
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 5, 16, 0.85);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 80;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s;
+    padding: 14px;
+  }
+  .modal-bg.show { opacity: 1; pointer-events: auto; }
+  .modal {
+    width: min(94vw, 860px);
+    max-height: 90dvh;
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(180deg, #271b3d, #150e24);
+    border: 1px solid var(--pink);
+    border-radius: 18px;
+    padding: 16px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.75);
+  }
+  .modal-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .modal-top h2 { font-size: 18px; color: #fbcfe8; }
+  .gal-scroll {
+    flex: 1;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+    gap: 8px;
+    padding-right: 4px;
+  }
+  .gal-item {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    border-radius: 9px;
+    overflow: hidden;
+    border: 2px solid transparent;
+    cursor: pointer;
+    background: #120b20;
+  }
+  .gal-item:hover { border-color: var(--pink); }
+  .gal-item.active { border-color: var(--gold); box-shadow: 0 0 12px rgba(251,191,36,0.55); }
+  .gal-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .gal-idx {
+    position: absolute;
+    bottom: 3px; left: 4px;
+    background: rgba(0,0,0,0.65);
+    color: #fff;
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  .gal-done {
+    position: absolute;
+    top: 3px; right: 4px;
+    background: rgba(16, 185, 129, 0.92);
+    color: #fff;
+    font-size: 9px;
+    font-weight: 800;
+    padding: 1px 5px;
+    border-radius: 999px;
+  }
+  .pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  #confettiCanvas { position: fixed; inset: 0; pointer-events: none; z-index: 90; }
+
+  @media (max-width: 820px) and (orientation: landscape) {
+    .workspace { grid-template-columns: 1fr 224px; gap: 8px; padding: 6px 8px; }
+    .card { padding: 7px; }
+    .btn { padding: 6px 4px; font-size: 10px; }
+  }
+</style>
 </head>
 <body>
+  <canvas id="confettiCanvas"></canvas>
 
-    <h1>✨ 精美拼图游戏 (改进版) ✨</h1>
+  <!-- 竖屏强制横屏提示遮罩 -->
+  <div id="portraitLock">
+    <div class="rotate-phone"></div>
+    <h2>请横屏游玩本游戏</h2>
+    <p>本游戏采用 1080P 超清 16:9 宽屏画作，请将手机旋转至横屏，或点击下方按钮一键开启全屏横屏模式。</p>
+    <button class="btn btn-primary" style="width:210px;padding:12px;font-size:14px" id="lockLandBtn">📺 一键全屏横屏</button>
+    <a class="home-btn" href="../index.html">← 返回首页</a>
+  </div>
 
-    <div id="controls">
-        <label for="sizeSelect">难度 (N x N):</label>
-        <select id="sizeSelect">
-            <option value="2">2x2 (简单)</option>
-            <option value="3" selected>3x3 (中等)</option>
-            <option value="4">4x4 (困难)</option>
-        </select>
-        <button id="startButton">开始/重新开始</button>
-        <button id="hintButton">显示/隐藏原图</button>
-        <button id="changeImageButton">切换图片</button>
-    </div>
-
-    <div id="game-container">
-        <div id="puzzle-board">
-            <p style="text-align: center; line-height: 400px; color: #666;">点击"开始"按钮来打乱并开始游戏！</p>
+  <!-- 横屏主界面 -->
+  <div class="workspace">
+    <section class="stage-col">
+      <div class="stage-header">
+        <a class="home-btn" href="../index.html">← 首页</a>
+        <div class="stage-title">美少女拼图 · 1080P 艺术画廊</div>
+        <div class="progress-pill">
+          <div class="prog-track"><div class="prog-fill" id="progressFill"></div></div>
+          <span id="progressText">0%</span>
         </div>
-        
-        <div id="original-image-container">
-            <img id="original-image" src="images/z-image_00124_.png" alt="原始图片" />
+      </div>
+
+      <div class="board-area">
+        <div class="board-shell" id="boardShell">
+          <div class="ghost-bg" id="ghostBg"></div>
+          <div class="puzzle-board" id="puzzleBoard"></div>
+          <div class="hd-loading" id="hdLoading">✨ 正在加载 1080P 高清画质...</div>
         </div>
-    </div>
-    
-    <div id="winOverlay" class="overlay">
-        <div class="modal">
-            <h2>恭喜你！🎉</h2>
-            <p>你成功完成了拼图！</p>
-            <button onclick="document.getElementById('winOverlay').style.display='none'">继续</button>
+      </div>
+    </section>
+
+    <aside class="side-col">
+      <div class="card">
+        <div class="card-head">
+          <span id="imgNameTag">画作 #001 / 100</span>
+          <div class="icon-row">
+            <button class="icon-btn" id="fsBtn" title="全屏横屏">⛶</button>
+            <button class="icon-btn" id="galleryBtn" title="100幅画廊">🖼️</button>
+            <button class="icon-btn" id="soundBtn" title="开关音效">🔊</button>
+          </div>
         </div>
+        <div class="stats-3">
+          <div class="st"><b id="timeVal">00:00</b><span>用时</span></div>
+          <div class="st"><b id="movesVal">0</b><span>步数</span></div>
+          <div class="st"><b id="bestVal" style="color:var(--gold)">--</b><span>最佳</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span>1080P 原图参考</span>
+          <span style="color:var(--pink)">点击切换画廊</span>
+        </div>
+        <div class="preview-box" id="previewBox">
+          <img id="previewImg" alt="原图参考">
+          <span class="preview-tag">精选 100 幅</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span>模式与难度</span></div>
+        <div class="seg" id="modeSeg">
+          <button class="active" data-mode="drag">自由拖拽</button>
+          <button data-mode="slide">经典滑块</button>
+        </div>
+        <div class="seg" id="sizeSeg">
+          <button data-cols="4" data-rows="3">4×3</button>
+          <button class="active" data-cols="6" data-rows="4">6×4</button>
+          <button data-cols="8" data-rows="5">8×5</button>
+          <button data-cols="10" data-rows="6">10×6</button>
+        </div>
+        <div class="slider-row">
+          <span>底图透视</span>
+          <input type="range" id="ghostSlider" min="0" max="55" value="16">
+          <span id="ghostPct">16%</span>
+        </div>
+        <div class="btn-grid">
+          <button class="btn" id="hintBtn">💡 提示</button>
+          <button class="btn" id="numBtn">🔢 编号:关</button>
+          <button class="btn" id="prevImgBtn">◀ 上一幅</button>
+          <button class="btn" id="nextImgBtn">下一幅 ▶</button>
+          <button class="btn" id="randImgBtn">🎲 随机换图</button>
+          <label class="btn" style="cursor:pointer">📤 本地上传<input type="file" id="uploadInput" accept="image/*" hidden></label>
+          <button class="btn btn-primary" id="shuffleBtn">🔄 重新打乱</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- 100幅画廊弹窗（缩略图极速分页加载） -->
+  <div class="modal-bg" id="galleryModal">
+    <div class="modal">
+      <div class="modal-top">
+        <h2>🖼️ 1080P 艺术画廊（共 100 幅 · 已通关 <span id="clearedCount">0</span>）</h2>
+        <button class="btn" id="closeGalleryBtn">✕ 关闭</button>
+      </div>
+      <div class="gal-scroll" id="galleryGrid"></div>
+      <div class="pager">
+        <button class="btn" id="pagePrev">◀ 上一页</button>
+        <span id="pageInfo" style="font-size:12px;color:var(--muted)">第 1 / 5 页</span>
+        <button class="btn" id="pageNext">下一页 ▶</button>
+      </div>
     </div>
+  </div>
 
-    <script>
-        // JavaScript 逻辑部分
-        // 本地图片列表
-        const localImages = [
-            'images/z-image_00124_.png',
-            'images/z-image_00125_.png',
-            'images/z-image_00126_.png',
-            'images/z-image_00127_.png',
-            'images/z-image_00128_.png',
-            'images/z-image_00129_.png',
-            'images/z-image_00130_.png',
-            'images/z-image_00131_.png',
-            'images/z-image_00132_.png',
-            'images/z-image_00133_.png',
-            'images/z-image_00149_.png',
-            'images/z-image_00151_.png',
-            'images/z-image_00158_.png',
-            'images/z-image_00159_.png',
-            'images/z-image_00162_.png',
-            'images/z-image_00163_.png',
-            'images/z-image_00164_.png',
-            'images/z-image_00165_.png',
-            'images/z-image_00166_.png',
-            'images/z-image_00167_.png',
-            'images/z-image_00168_.png'
-        ];
-        
-        let currentImageIndex = 0;
-        const board = document.getElementById('puzzle-board');
-        const originalImage = document.getElementById('original-image');
-        const startButton = document.getElementById('startButton');
-        const hintButton = document.getElementById('hintButton');
-        const changeImageButton = document.getElementById('changeImageButton');
-        const sizeSelect = document.getElementById('sizeSelect');
-        const winOverlay = document.getElementById('winOverlay');
-        // 动态获取游戏板尺寸，而不是硬编码
-        function getBoardSize() {
-            // 获取计算后的样式，考虑媒体查询的影响
-            const computedStyle = window.getComputedStyle(board);
-            return parseInt(computedStyle.width);
+  <!-- 胜利弹窗 -->
+  <div class="modal-bg" id="winModal">
+    <div class="modal" style="max-width:480px;text-align:center;align-items:center">
+      <div style="font-size:38px;margin-bottom:4px">✨</div>
+      <h2 style="color:#fbcfe8;margin-bottom:6px">拼图完美复原！</h2>
+      <p id="winDesc" style="font-size:13px;color:var(--muted);margin-bottom:10px"></p>
+      <img id="winImg" style="width:100%;max-width:360px;aspect-ratio:16/9;object-fit:cover;border-radius:12px;border:2px solid var(--gold);margin-bottom:14px">
+      <div style="display:flex;gap:10px;width:100%;max-width:320px">
+        <button class="btn" style="flex:1" id="winCloseBtn">欣赏原图</button>
+        <button class="btn btn-primary" style="flex:1;grid-column:auto" id="winNextBtn">下一幅画作 →</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const TOTAL_IMAGES = 100;
+  const fullUrl = (idx) => `images/pintu/img_${String(idx + 1).padStart(3, '0')}.webp`;
+  const thumbUrl = (idx) => `images/pintu/thumbs/img_${String(idx + 1).padStart(3, '0')}.webp`;
+
+  const RECORD_KEY = 'webgames_pintu1080_v1';
+  let records = {};
+  try { records = JSON.parse(localStorage.getItem(RECORD_KEY)) || {}; } catch {}
+
+  const puzzleBoard = document.getElementById('puzzleBoard');
+  const ghostBg = document.getElementById('ghostBg');
+  const previewImg = document.getElementById('previewImg');
+  const hdLoading = document.getElementById('hdLoading');
+
+  let imgIdx = Math.floor(Math.random() * TOTAL_IMAGES);
+  let customSrc = null;
+  let activeBgSrc = ''; // 当前正在展示的图（先缩略图后无缝切换1080P）
+  let loadToken = 0;
+
+  let cols = 6, rows = 4;
+  let mode = 'drag'; // drag | slide
+  let showNumbers = false;
+  let soundOn = true;
+
+  let pieces = [];
+  let emptySlot = -1;
+  let moves = 0, elapsed = 0, timer = null, won = false;
+
+  // 全屏 + 尝试锁定横屏 API
+  async function requestLandscapeFullscreen() {
+    try {
+      const el = document.documentElement;
+      if (!document.fullscreenElement && el.requestFullscreen) {
+        await el.requestFullscreen();
+      }
+      if (screen.orientation && screen.orientation.lock) {
+        await screen.orientation.lock('landscape');
+      }
+    } catch {
+      // 部分 iOS / 桌面浏览器不允许脚本锁屏，用户手动横屏即可
+    }
+  }
+
+  // Audio
+  let audioCtx = null;
+  function beep(f1, f2, dur = 0.08, type = 'sine', vol = 0.14) {
+    if (!soundOn) return;
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(f1, now);
+    osc.frequency.exponentialRampToValueAtTime(f2, now + dur);
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(g); g.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + dur + 0.01);
+  }
+
+  function recordId() { return `${customSrc ? 'custom' : imgIdx}_${cols}x${rows}_${mode}`; }
+  function formatTime(s) {
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  function startTimer() {
+    clearInterval(timer);
+    elapsed = 0;
+    document.getElementById('timeVal').textContent = '00:00';
+    timer = setInterval(() => {
+      if (!won) {
+        elapsed++;
+        document.getElementById('timeVal').textContent = formatTime(elapsed);
+      }
+    }, 1000);
+  }
+
+  // 渐进式高清加载：秒开缩略图，后台解码 1080P 后无闪烁升级，并预加载下一张
+  function loadArtworkProgressive() {
+    const token = ++loadToken;
+    if (customSrc) {
+      activeBgSrc = customSrc;
+      hdLoading.classList.remove('show');
+      applyImageToDOM(activeBgSrc);
+      return;
+    }
+
+    const thumb = thumbUrl(imgIdx);
+    const full = fullUrl(imgIdx);
+    activeBgSrc = thumb;
+    applyImageToDOM(thumb);
+    hdLoading.classList.add('show');
+
+    const img = new Image();
+    img.src = full;
+    const finish = () => {
+      if (token !== loadToken) return;
+      activeBgSrc = full;
+      applyImageToDOM(full);
+      hdLoading.classList.remove('show');
+      // 静默预加载下一幅 1080P，切图零等待
+      const nextPre = new Image();
+      nextPre.src = fullUrl((imgIdx + 1) % TOTAL_IMAGES);
+    };
+    if (img.decode) {
+      img.decode().then(finish).catch(() => { img.onload = finish; });
+    } else {
+      img.onload = finish;
+    }
+  }
+
+  function applyImageToDOM(src) {
+    previewImg.src = src;
+    ghostBg.style.backgroundImage = `url("${src}")`;
+    pieces.forEach(p => { p.el.style.backgroundImage = `url("${src}")`; });
+  }
+
+  function updatePieceLayout() {
+    const bw = puzzleBoard.clientWidth;
+    const bh = puzzleBoard.clientHeight;
+    if (!bw || !bh) return;
+    const pw = bw / cols;
+    const ph = bh / rows;
+
+    pieces.forEach(p => {
+      const cr = Math.floor(p.correctIdx / cols), cc = p.correctIdx % cols;
+      const sr = Math.floor(p.currentSlot / cols), sc = p.currentSlot % cols;
+      p.el.style.width = `${pw}px`;
+      p.el.style.height = `${ph}px`;
+      p.el.style.backgroundImage = `url("${activeBgSrc}")`;
+      p.el.style.backgroundSize = `${bw}px ${bh}px`;
+      p.el.style.backgroundPosition = `${-cc * pw}px ${-cr * ph}px`;
+      p.el.style.left = `${sc * pw}px`;
+      p.el.style.top = `${sr * ph}px`;
+      p.el.classList.toggle('locked', p.locked);
+      const numEl = p.el.querySelector('.piece-num');
+      if (numEl) numEl.style.display = showNumbers ? 'block' : 'none';
+    });
+  }
+
+  function setupGame() {
+    won = false;
+    moves = 0;
+    clearHints();
+    document.getElementById('movesVal').textContent = '0';
+    document.getElementById('imgNameTag').textContent = customSrc
+      ? '自定义图片'
+      : `画作 #${String(imgIdx + 1).padStart(3, '0')} / ${TOTAL_IMAGES}`;
+    const best = records[recordId()];
+    document.getElementById('bestVal').textContent = best ? formatTime(best) : '--';
+
+    puzzleBoard.innerHTML = '';
+    pieces = [];
+
+    const total = cols * rows;
+    if (mode === 'drag') {
+      emptySlot = -1;
+      const slots = [...Array(total).keys()];
+      do {
+        for (let i = slots.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [slots[i], slots[j]] = [slots[j], slots[i]];
         }
+      } while (slots.every((s, idx) => s === idx));
 
-        let N = parseInt(sizeSelect.value);
-        let pieces = [];
-        let isPlaying = false;
+      for (let i = 0; i < total; i++) {
+        const el = document.createElement('div');
+        el.className = 'piece';
+        el.innerHTML = `<span class="piece-num">${i + 1}</span>`;
+        const p = { id: i, correctIdx: i, currentSlot: slots[i], locked: slots[i] === i, el };
+        bindDrag(p);
+        puzzleBoard.appendChild(el);
+        pieces.push(p);
+      }
+    } else {
+      // 经典滑块：合法随机移动保证 100% 可解
+      const grid = [...Array(total).keys()];
+      let blank = total - 1, prevBlank = -1;
+      const shuffleSteps = total * 16;
+      for (let s = 0; s < shuffleSteps; s++) {
+        const br = Math.floor(blank / cols), bc = blank % cols;
+        const nbs = [];
+        if (br > 0) nbs.push(blank - cols);
+        if (br < rows - 1) nbs.push(blank + cols);
+        if (bc > 0) nbs.push(blank - 1);
+        if (bc < cols - 1) nbs.push(blank + 1);
+        const filtered = nbs.filter(n => n !== prevBlank);
+        const pick = filtered[Math.floor(Math.random() * filtered.length)];
+        [grid[blank], grid[pick]] = [grid[pick], grid[blank]];
+        prevBlank = blank;
+        blank = pick;
+      }
+      emptySlot = blank;
+      for (let slot = 0; slot < total; slot++) {
+        const pieceIdx = grid[slot];
+        if (pieceIdx === total - 1) continue;
+        const el = document.createElement('div');
+        el.className = 'piece';
+        el.innerHTML = `<span class="piece-num">${pieceIdx + 1}</span>`;
+        const p = { id: pieceIdx, correctIdx: pieceIdx, currentSlot: slot, locked: false, el };
+        el.addEventListener('pointerdown', () => trySlide(p));
+        puzzleBoard.appendChild(el);
+        pieces.push(p);
+      }
+    }
 
-        // --- 1. 初始化和打乱 ---
+    loadArtworkProgressive();
+    updatePieceLayout();
+    updateProgress();
+    startTimer();
+  }
 
-        function setupGame() {
-            N = parseInt(sizeSelect.value);
-            const boardSize = getBoardSize();
-            const pieceSize = boardSize / N;
-            
-            // 确保游戏板有正确的尺寸（虽然CSS已经设置了，但这里确保一下）
-            board.style.width = `${boardSize}px`;
-            board.style.height = `${boardSize}px`;
-            
-            // 随机选择一张本地图片
-            currentImageIndex = Math.floor(Math.random() * localImages.length);
-            const selectedImage = localImages[currentImageIndex];
-            originalImage.src = selectedImage;
-            
-            board.innerHTML = '';
-            pieces = [];
-            isPlaying = true;
+  function trySlide(p) {
+    if (won) return;
+    const pr = Math.floor(p.currentSlot / cols), pc = p.currentSlot % cols;
+    const er = Math.floor(emptySlot / cols), ec = emptySlot % cols;
+    if (Math.abs(pr - er) + Math.abs(pc - ec) !== 1) return;
+    clearHints();
+    const oldSlot = p.currentSlot;
+    p.currentSlot = emptySlot;
+    emptySlot = oldSlot;
+    moves++;
+    document.getElementById('movesVal').textContent = moves;
+    beep(420, 560, 0.06, 'triangle', 0.12);
+    updatePieceLayout();
+    updateProgress();
+    checkWin();
+  }
 
-            for (let i = 0; i < N * N; i++) {
-                const piece = document.createElement('div');
-                piece.className = 'puzzle-piece';
-                piece.id = `piece-${i}`;
-                piece.dataset.correctIndex = i;
+  function bindDrag(p) {
+    let startX = 0, startY = 0, origLeft = 0, origTop = 0, dragging = false;
 
-                const correctRow = Math.floor(i / N);
-                const correctCol = i % N;
+    p.el.addEventListener('pointerdown', (e) => {
+      if (won || p.locked) return;
+      e.preventDefault();
+      clearHints();
+      dragging = true;
+      p.el.setPointerCapture(e.pointerId);
+      p.el.classList.add('dragging');
+      startX = e.clientX;
+      startY = e.clientY;
+      origLeft = parseFloat(p.el.style.left);
+      origTop = parseFloat(p.el.style.top);
+    });
 
-                piece.style.width = `${pieceSize}px`;
-                piece.style.height = `${pieceSize}px`;
-                piece.style.backgroundImage = `url(${selectedImage})`;
-                piece.style.backgroundPosition = `-${correctCol * pieceSize}px -${correctRow * pieceSize}px`;
+    p.el.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      p.el.style.left = `${origLeft + (e.clientX - startX)}px`;
+      p.el.style.top = `${origTop + (e.clientY - startY)}px`;
+    });
 
-                pieces.push({
-                    element: piece,
-                    correctX: correctCol * pieceSize,
-                    correctY: correctRow * pieceSize,
-                    currentX: 0,
-                    currentY: 0,
-                    isLocked: false
-                });
-                
-                board.appendChild(piece);
-            }
-            
-            shufflePieces(pieces);
-            
-            pieces.forEach(p => {
-                p.element.addEventListener('mousedown', startDrag);
-                p.element.addEventListener('touchstart', startDrag);
-                p.element.style.left = `${p.currentX}px`;
-                p.element.style.top = `${p.currentY}px`;
-                p.element.classList.remove('correct'); // 重置状态
-                p.isLocked = false;
-                
-                // 检查碎片是否已经在正确位置（洗牌后可能正好在正确位置）
-                const boardSize = getBoardSize();
-                const pieceSize = boardSize / N;
-                const TOLERANCE = pieceSize * 0.3;
-                const isAlreadyCorrect = (Math.abs(p.currentX - p.correctX) < TOLERANCE) && 
-                                         (Math.abs(p.currentY - p.correctY) < TOLERANCE);
-                
-                if (isAlreadyCorrect) {
-                    p.element.classList.add('correct');
-                    p.isLocked = true;
-                    p.currentX = p.correctX;
-                    p.currentY = p.correctY;
-                    p.element.style.left = `${p.correctX}px`;
-                    p.element.style.top = `${p.correctY}px`;
-                }
-            });
+    p.el.addEventListener('pointerup', () => {
+      if (!dragging) return;
+      dragging = false;
+      p.el.classList.remove('dragging');
 
-            // 检查是否已经完成（所有碎片都在正确位置）
-            if (checkWin()) {
-                showWinMessage();
-            }
+      const bw = puzzleBoard.clientWidth, bh = puzzleBoard.clientHeight;
+      const pw = bw / cols, ph = bh / rows;
+      const cx = parseFloat(p.el.style.left) + pw / 2;
+      const cy = parseFloat(p.el.style.top) + ph / 2;
+      const tc = Math.max(0, Math.min(cols - 1, Math.floor(cx / pw)));
+      const tr = Math.max(0, Math.min(rows - 1, Math.floor(cy / ph)));
+      const targetSlot = tr * cols + tc;
 
-            winOverlay.style.display = 'none';
+      if (targetSlot !== p.currentSlot) {
+        const occ = pieces.find(o => o.currentSlot === targetSlot);
+        if (occ && !occ.locked) {
+          occ.currentSlot = p.currentSlot;
+          p.currentSlot = targetSlot;
+          moves++;
+          document.getElementById('movesVal').textContent = moves;
+          let lockedAny = false;
+          if (p.currentSlot === p.correctIdx) { p.locked = true; lockedAny = true; }
+          if (occ.currentSlot === occ.correctIdx) { occ.locked = true; lockedAny = true; }
+          beep(lockedAny ? 660 : 340, lockedAny ? 880 : 420, 0.09, 'triangle', 0.14);
         }
+      }
+      updatePieceLayout();
+      updateProgress();
+      checkWin();
+    });
+  }
 
-        function shufflePieces(pieces) {
-            const positions = [];
-            for (let i = 0; i < pieces.length; i++) {
-                positions.push({x: pieces[i].correctX, y: pieces[i].correctY});
-            }
-            
-            // Fisher-Yates (Knuth) 洗牌算法
-            for (let i = positions.length - 1; i > 0; i--) {
-                const j = Math.floor(Math.random() * (i + 1));
-                [positions[i], positions[j]] = [positions[j], positions[i]];
-            }
+  function updateProgress() {
+    const ok = pieces.filter(p => p.currentSlot === p.correctIdx).length;
+    const pct = Math.round((ok / pieces.length) * 100);
+    document.getElementById('progressFill').style.width = `${pct}%`;
+    document.getElementById('progressText').textContent = `${pct}%`;
+  }
 
-            pieces.forEach((p, index) => {
-                p.currentX = positions[index].x;
-                p.currentY = positions[index].y;
-            });
-            
-            // 检查是否已完成，如果是，则再洗牌一次
-            if (checkWin()) {
-                shufflePieces(pieces);
-            }
-        }
-        
-        // --- 2. 拖放逻辑 ---
+  function checkWin() {
+    if (pieces.every(p => p.currentSlot === p.correctIdx)) {
+      won = true;
+      clearInterval(timer);
+      const key = recordId();
+      if (!records[key] || elapsed < records[key]) records[key] = elapsed;
+      if (!customSrc) records[`cleared_${imgIdx}`] = true;
+      localStorage.setItem(RECORD_KEY, JSON.stringify(records));
+      document.getElementById('bestVal').textContent = formatTime(records[key]);
 
-        let activePiece = null;
-        let offset = {x: 0, y: 0};
-        
-        function startDrag(e) {
-            if (!isPlaying) return;
-            const pieceElement = e.target;
-            
-            // **改进 1.1**: 无法拖动已锁定的块
-            if (pieceElement.classList.contains('correct')) return; 
+      [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, f * 1.05, 0.25, 'triangle', 0.16), i * 95));
+      launchConfetti();
 
-            const clientX = e.type === 'touchstart' ? e.touches[0].clientX : e.clientX;
-            const clientY = e.type === 'touchstart' ? e.touches[0].clientY : e.clientY;
+      document.getElementById('winDesc').textContent = `用时 ${formatTime(elapsed)} · 共移动 ${moves} 步 · ${cols}×${rows} ${mode === 'drag' ? '自由拼图' : '经典滑块'}`;
+      document.getElementById('winImg').src = activeBgSrc;
+      setTimeout(() => document.getElementById('winModal').classList.add('show'), 360);
+    }
+  }
 
-            activePiece = pieces.find(p => p.element === pieceElement);
-            
-            if (activePiece) {
-                if (e.type === 'touchstart') e.preventDefault(); 
-                
-                pieceElement.classList.add('dragging');
+  function clearHints() {
+    pieces.forEach(p => p.el.classList.remove('hint-glow'));
+    document.querySelectorAll('.target-slot-hint').forEach(el => el.remove());
+  }
 
-                const rect = pieceElement.getBoundingClientRect();
-                offset.x = clientX - rect.left;
-                offset.y = clientY - rect.top;
+  function showHint() {
+    if (won) return;
+    clearHints();
+    const m = pieces.find(p => p.currentSlot !== p.correctIdx);
+    if (!m) return;
+    m.el.classList.add('hint-glow');
+    const pw = puzzleBoard.clientWidth / cols, ph = puzzleBoard.clientHeight / rows;
+    const tr = Math.floor(m.correctIdx / cols), tc = m.correctIdx % cols;
+    const slot = document.createElement('div');
+    slot.className = 'target-slot-hint';
+    slot.style.width = `${pw}px`; slot.style.height = `${ph}px`;
+    slot.style.left = `${tc * pw}px`; slot.style.top = `${tr * ph}px`;
+    puzzleBoard.appendChild(slot);
+    beep(540, 720, 0.1, 'sine', 0.12);
+    setTimeout(clearHints, 2600);
+  }
 
-                document.addEventListener('mousemove', drag);
-                document.addEventListener('mouseup', endDrag);
-                document.addEventListener('touchmove', drag);
-                document.addEventListener('touchend', endDrag);
-            }
-        }
-        
-        function drag(e) {
-            if (!activePiece) return;
-            
-            const clientX = e.type === 'touchmove' ? e.touches[0].clientX : e.clientX;
-            const clientY = e.type === 'touchmove' ? e.touches[0].clientY : e.clientY;
+  function launchConfetti() {
+    const c = document.getElementById('confettiCanvas');
+    const cx = c.getContext('2d');
+    c.width = window.innerWidth; c.height = window.innerHeight;
+    const items = Array.from({ length: 110 }, () => ({
+      x: Math.random() * c.width, y: -20 - Math.random() * 180,
+      vx: (Math.random() - 0.5) * 4, vy: 2.5 + Math.random() * 4.5,
+      size: 6 + Math.random() * 6, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.2,
+      color: ['#f472b6','#c084fc','#fbbf24','#38bdf8','#34d399'][Math.floor(Math.random()*5)]
+    }));
+    let frames = 0;
+    (function anim() {
+      cx.clearRect(0, 0, c.width, c.height);
+      items.forEach(p => {
+        p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+        cx.save(); cx.translate(p.x, p.y); cx.rotate(p.rot);
+        cx.fillStyle = p.color; cx.fillRect(-p.size/2, -p.size/2, p.size, p.size * 0.6);
+        cx.restore();
+      });
+      if (++frames < 150) requestAnimationFrame(anim);
+      else cx.clearRect(0, 0, c.width, c.height);
+    })();
+  }
 
-            if (e.type === 'touchmove') e.preventDefault(); 
-            
-            let newX = clientX - board.getBoundingClientRect().left - offset.x;
-            let newY = clientY - board.getBoundingClientRect().top - offset.y;
+  // ===== 100张画廊（分页 + 5KB缩略图，零卡顿） =====
+  const PAGE_SIZE = 20;
+  let galPage = 0;
+  function renderGalleryPage() {
+    const grid = document.getElementById('galleryGrid');
+    grid.innerHTML = '';
+    const totalPages = Math.ceil(TOTAL_IMAGES / PAGE_SIZE);
+    const start = galPage * PAGE_SIZE;
+    const end = Math.min(TOTAL_IMAGES, start + PAGE_SIZE);
 
-            const boardSize = getBoardSize();
-            newX = Math.max(0, Math.min(newX, boardSize - activePiece.element.offsetWidth));
-            newY = Math.max(0, Math.min(newY, boardSize - activePiece.element.offsetHeight));
+    let cleared = 0;
+    for (let i = 0; i < TOTAL_IMAGES; i++) if (records[`cleared_${i}`]) cleared++;
+    document.getElementById('clearedCount').textContent = cleared;
+    document.getElementById('pageInfo').textContent = `第 ${galPage + 1} / ${totalPages} 页`;
 
-            // 实时更新位置，使拖动更跟手
-            activePiece.element.style.left = `${newX}px`;
-            activePiece.element.style.top = `${newY}px`;
-            
-            // 实时更新currentX/Y，这样即使拖动过程中释放也能正确记录位置
-            activePiece.currentX = newX;
-            activePiece.currentY = newY;
-        }
-        
-        function endDrag(e) {
-            if (!activePiece) return;
+    for (let i = start; i < end; i++) {
+      const div = document.createElement('div');
+      div.className = 'gal-item' + (!customSrc && i === imgIdx ? ' active' : '');
+      div.innerHTML = `<img src="${thumbUrl(i)}" loading="lazy" alt="画作${i + 1}"><span class="gal-idx">#${String(i + 1).padStart(3, '0')}</span>` +
+        (records[`cleared_${i}`] ? '<span class="gal-done">已通关</span>' : '');
+      div.onclick = () => {
+        customSrc = null;
+        imgIdx = i;
+        document.getElementById('galleryModal').classList.remove('show');
+        setupGame();
+      };
+      grid.appendChild(div);
+    }
+  }
+  function openGallery() {
+    galPage = Math.floor(imgIdx / PAGE_SIZE);
+    renderGalleryPage();
+    document.getElementById('galleryModal').classList.add('show');
+  }
 
-            document.removeEventListener('mousemove', drag);
-            document.removeEventListener('mouseup', endDrag);
-            document.removeEventListener('touchmove', drag);
-            document.removeEventListener('touchend', endDrag);
-            
-            activePiece.element.classList.remove('dragging');
+  // 事件绑定
+  document.querySelectorAll('#modeSeg button').forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll('#modeSeg button').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      mode = b.dataset.mode;
+      setupGame();
+    };
+  });
+  document.querySelectorAll('#sizeSeg button').forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll('#sizeSeg button').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      cols = Number(b.dataset.cols);
+      rows = Number(b.dataset.rows);
+      setupGame();
+    };
+  });
+  document.getElementById('ghostSlider').addEventListener('input', (e) => {
+    ghostBg.style.opacity = e.target.value / 100;
+    document.getElementById('ghostPct').textContent = `${e.target.value}%`;
+  });
+  document.getElementById('numBtn').onclick = (e) => {
+    showNumbers = !showNumbers;
+    e.currentTarget.textContent = `🔢 编号:${showNumbers ? '开' : '关'}`;
+    updatePieceLayout();
+  };
+  document.getElementById('hintBtn').onclick = showHint;
+  document.getElementById('shuffleBtn').onclick = setupGame;
+  document.getElementById('prevImgBtn').onclick = () => { customSrc = null; imgIdx = (imgIdx - 1 + TOTAL_IMAGES) % TOTAL_IMAGES; setupGame(); };
+  document.getElementById('nextImgBtn').onclick = () => { customSrc = null; imgIdx = (imgIdx + 1) % TOTAL_IMAGES; setupGame(); };
+  document.getElementById('randImgBtn').onclick = () => {
+    customSrc = null;
+    let next = Math.floor(Math.random() * TOTAL_IMAGES);
+    if (next === imgIdx) next = (next + 1) % TOTAL_IMAGES;
+    imgIdx = next;
+    setupGame();
+  };
+  document.getElementById('uploadInput').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => { customSrc = ev.target.result; setupGame(); };
+    reader.readAsDataURL(file);
+  });
 
-            // 检查位置并更新 currentX/Y
-            checkPosition(activePiece);
-        }
+  document.getElementById('galleryBtn').onclick = openGallery;
+  document.getElementById('previewBox').onclick = openGallery;
+  document.getElementById('closeGalleryBtn').onclick = () => document.getElementById('galleryModal').classList.remove('show');
+  document.getElementById('pagePrev').onclick = () => {
+    const totalPages = Math.ceil(TOTAL_IMAGES / PAGE_SIZE);
+    galPage = (galPage - 1 + totalPages) % totalPages;
+    renderGalleryPage();
+  };
+  document.getElementById('pageNext').onclick = () => {
+    const totalPages = Math.ceil(TOTAL_IMAGES / PAGE_SIZE);
+    galPage = (galPage + 1) % totalPages;
+    renderGalleryPage();
+  };
 
-        // --- 3. 游戏状态检查与归位逻辑 ---
+  document.getElementById('winCloseBtn').onclick = () => document.getElementById('winModal').classList.remove('show');
+  document.getElementById('winNextBtn').onclick = () => {
+    document.getElementById('winModal').classList.remove('show');
+    customSrc = null;
+    imgIdx = (imgIdx + 1) % TOTAL_IMAGES;
+    setupGame();
+  };
+  document.getElementById('soundBtn').onclick = (e) => {
+    soundOn = !soundOn;
+    e.currentTarget.textContent = soundOn ? '🔊' : '🔇';
+  };
+  document.getElementById('fsBtn').onclick = requestLandscapeFullscreen;
+  document.getElementById('lockLandBtn').onclick = requestLandscapeFullscreen;
 
-        function checkPosition(piece) {
-            const finalLeft = parseFloat(piece.element.style.left);
-            const finalTop = parseFloat(piece.element.style.top);
-            const boardSize = getBoardSize();
-            const pieceSize = boardSize / N;
-            // 使用百分比容差：块大小的30%，这样不同难度下都有合适的容差
-            const TOLERANCE = pieceSize * 0.3;
+  window.addEventListener('resize', () => requestAnimationFrame(updatePieceLayout));
+  window.addEventListener('orientationchange', () => setTimeout(updatePieceLayout, 180));
 
-            const isCorrect = (Math.abs(finalLeft - piece.correctX) < TOLERANCE) && 
-                              (Math.abs(finalTop - piece.correctY) < TOLERANCE);
-
-            if (isCorrect) {
-                // 成功放置，吸附并锁定
-                // 添加动画类，使归位更平滑
-                piece.element.classList.add('animated');
-                piece.element.style.left = `${piece.correctX}px`;
-                piece.element.style.top = `${piece.correctY}px`;
-                
-                piece.element.classList.add('correct');
-                piece.isLocked = true;
-                
-                // 更新 currentX/Y 为正确位置
-                piece.currentX = piece.correctX;
-                piece.currentY = piece.correctY;
-                
-                // 动画结束后移除动画类
-                setTimeout(() => {
-                    piece.element.classList.remove('animated');
-                }, 300);
-                
-                if (checkWin()) {
-                    showWinMessage();
-                }
-            } else {
-                // **改进 2.1**: 错误自动回到原位 (currentX/Y)
-                // 添加动画类，使归位更平滑
-                piece.element.classList.add('animated');
-                piece.element.style.left = `${piece.currentX}px`;
-                piece.element.style.top = `${piece.currentY}px`;
-                
-                // 确保移除锁定状态和样式
-                piece.element.classList.remove('correct');
-                piece.isLocked = false;
-                
-                // 动画结束后移除动画类
-                setTimeout(() => {
-                    piece.element.classList.remove('animated');
-                }, 300);
-                
-                // 如果是手动归位，则不需要更新 currentX/Y，因为它本来就是归位点
-            }
-        }
-        
-        function checkWin() {
-            return pieces.every(p => p.isLocked);
-        }
-
-        function showWinMessage() {
-            isPlaying = false;
-            winOverlay.style.display = 'flex';
-        }
-        
-        // --- 4. 按钮事件处理 ---
-        
-        startButton.addEventListener('click', () => {
-             // 每次开始都加载一张新的随机本地图片
-             let newIndex;
-             do {
-                 newIndex = Math.floor(Math.random() * localImages.length);
-             } while (localImages.length > 1 && newIndex === currentImageIndex);
-             
-             currentImageIndex = newIndex;
-             const selectedImage = localImages[currentImageIndex];
-             document.getElementById('original-image').src = selectedImage;
-             
-             // 更新所有拼图块的背景图URL
-             pieces.forEach(p => {
-                 p.element.style.backgroundImage = `url(${selectedImage})`;
-             });
-             setupGame();
-        });
-
-        hintButton.addEventListener('click', () => {
-            const container = document.getElementById('original-image-container');
-            const isVisible = container.style.opacity === '1' || container.style.opacity === '';
-            
-            container.style.opacity = isVisible ? '0' : '1';
-            container.style.transition = 'opacity 0.5s';
-        });
-        
-        // 切换图片按钮事件处理
-        changeImageButton.addEventListener('click', () => {
-            if (!isPlaying) {
-                alert('请先开始游戏！');
-                return;
-            }
-            
-            // 切换到下一张图片
-            let newIndex;
-            do {
-                newIndex = Math.floor(Math.random() * localImages.length);
-            } while (localImages.length > 1 && newIndex === currentImageIndex);
-            
-            currentImageIndex = newIndex;
-            const selectedImage = localImages[currentImageIndex];
-            
-            // 更新原始图片
-            originalImage.src = selectedImage;
-            
-            // 更新所有拼图块的背景图
-            const boardSize = getBoardSize();
-            const pieceSize = boardSize / N;
-            pieces.forEach((piece, i) => {
-                const correctRow = Math.floor(i / N);
-                const correctCol = i % N;
-                piece.element.style.backgroundImage = `url(${selectedImage})`;
-                piece.element.style.backgroundPosition = `-${correctCol * pieceSize}px -${correctRow * pieceSize}px`;
-            });
-            
-            // 显示提示消息
-            const message = document.createElement('div');
-            message.textContent = '图片已切换！';
-            message.style.position = 'fixed';
-            message.style.top = '50%';
-            message.style.left = '50%';
-            message.style.transform = 'translate(-50%, -50%)';
-            message.style.backgroundColor = 'rgba(0,0,0,0.8)';
-            message.style.color = 'white';
-            message.style.padding = '10px 20px';
-            message.style.borderRadius = '5px';
-            message.style.zIndex = '3000';
-            document.body.appendChild(message);
-            
-            setTimeout(() => {
-                document.body.removeChild(message);
-            }, 1500);
-        });
-        
-        document.getElementById('original-image-container').style.opacity = '1';
-        
-        board.innerHTML = '<p style="text-align: center; line-height: 400px; color: #666;">点击"开始"按钮来打乱并开始游戏！</p>';
-    </script>
+  setupGame();
+})();
+</script>
 </body>
 </html>

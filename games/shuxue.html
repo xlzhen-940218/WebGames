@@ -1,2410 +1,892 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>趣味数学大冒险 - WebGames</title>
-    <style>
-        :root {
-            --bg-page: #0f172a;
-            --container-bg: #1e1b4b;
-            --chalkboard-bg: #172554;
-            --primary: #6366f1;
-            --primary-hover: #4f46e5;
-            --accent-yellow: #fbbf24;
-            --accent-green: #10b981;
-            --accent-red: #ef4444;
-            --accent-blue: #38bdf8;
-            --accent-pink: #ec4899;
-            --accent-purple: #a855f7;
-            --text-light: #f8fafc;
-            --text-muted: #94a3b8;
-            --card-border: rgba(255, 255, 255, 0.12);
-            --shadow-3d: 0 6px 0 rgba(0, 0, 0, 0.35);
-            --shadow-active: 0 2px 0 rgba(0, 0, 0, 0.35);
-        }
-
-        * {
-            box-sizing: border-box;
-            user-select: none;
-            -webkit-user-select: none;
-            -webkit-tap-highlight-color: transparent;
-        }
-
-        html, body {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background-color: var(--bg-page);
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-            color: var(--text-light);
-        }
-
-        /* 外部大背景：横屏与桌面左右留白居中，竖屏全屏 */
-        .page-viewport {
-            width: 100%;
-            height: 100%;
-            min-height: 100vh;
-            min-height: 100dvh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: radial-gradient(circle at 50% 15%, #312e81 0%, #111827 80%, #030712 100%);
-            position: relative;
-        }
-
-        /* 漂浮装饰数学符号背景 */
-        .floating-math-bg {
-            position: absolute;
-            inset: 0;
-            pointer-events: none;
-            overflow: hidden;
-            z-index: 0;
-            opacity: 0.12;
-        }
-
-        .float-symbol {
-            position: absolute;
-            font-weight: 900;
-            color: #ffffff;
-            animation: floatAnim 16s infinite ease-in-out alternate;
-        }
-
-        @keyframes floatAnim {
-            0% { transform: translateY(0) rotate(0deg); }
-            50% { transform: translateY(-30px) rotate(15deg); }
-            100% { transform: translateY(20px) rotate(-15deg); }
-        }
-
-        /* 游戏主容器：限制最大宽度以在横屏时留白，在手机竖屏时全屏 */
-        .game-app {
-            position: relative;
-            z-index: 1;
-            width: min(100%, 460px);
-            height: 100%;
-            max-height: 860px;
-            display: flex;
-            flex-direction: column;
-            background: linear-gradient(180deg, #1e1b4b 0%, #0f172a 100%);
-            border-radius: 24px;
-            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.15);
-            overflow: hidden;
-            padding: env(safe-area-inset-top, 10px) 14px env(safe-area-inset-bottom, 12px);
-        }
-
-        /* 移动端竖屏时占满全屏，无多余外框圆角 */
-        @media (max-width: 480px) and (orientation: portrait) {
-            .game-app {
-                width: 100vw;
-                height: 100vh;
-                height: 100dvh;
-                max-height: none;
-                border-radius: 0;
-                box-shadow: none;
-                padding: calc(env(safe-area-inset-top, 8px) + 4px) 10px calc(env(safe-area-inset-bottom, 8px) + 6px);
-            }
-        }
-
-        /* 顶部状态栏 HUD */
-        .game-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 2px 2px 8px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-            flex-shrink: 0;
-            gap: 6px;
-        }
-
-        /* 左上角音频开关与音量滑轨群组 */
-        .audio-controls {
-            display: flex;
-            align-items: center;
-            gap: 5px;
-            flex-shrink: 0;
-        }
-
-        .icon-btn {
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            color: var(--text-light);
-            width: 32px;
-            height: 32px;
-            border-radius: 10px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            position: relative;
-            transition: all 0.15s ease;
-            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
-            padding: 0;
-        }
-
-        .icon-btn:active {
-            transform: translateY(2px);
-            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
-        }
-
-        .icon-btn.muted {
-            opacity: 0.45;
-            filter: grayscale(0.8);
-        }
-
-        .icon-btn svg {
-            width: 16px;
-            height: 16px;
-            fill: currentColor;
-        }
-
-        /* 音量调节滑轨卡片 */
-        .volume-slider-wrap {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            background: rgba(255, 255, 255, 0.07);
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            border-radius: 10px;
-            padding: 2px 6px;
-            height: 32px;
-            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2);
-        }
-
-        .volume-slider {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 50px;
-            height: 5px;
-            border-radius: 4px;
-            background: rgba(255, 255, 255, 0.25);
-            outline: none;
-            cursor: pointer;
-        }
-
-        .volume-slider::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 13px;
-            height: 13px;
-            border-radius: 50%;
-            background: #fbbf24;
-            cursor: pointer;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
-            border: 1.5px solid #ffffff;
-        }
-
-        .volume-slider::-moz-range-thumb {
-            width: 13px;
-            height: 13px;
-            border-radius: 50%;
-            background: #fbbf24;
-            cursor: pointer;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
-            border: 1.5px solid #ffffff;
-        }
-
-        .volume-label {
-            font-size: 10px;
-            font-weight: 800;
-            color: var(--accent-yellow);
-            min-width: 24px;
-            font-variant-numeric: tabular-nums;
-            text-align: right;
-        }
-
-        @media (min-width: 400px) {
-            .volume-slider {
-                width: 65px;
-            }
-        }
-
-        /* 中部阶段指示与难度标签 */
-        .stage-badge-wrap {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 2px;
-            flex: 1;
-            min-width: 0;
-        }
-
-        .badges-row {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            flex-wrap: wrap;
-            justify-content: center;
-        }
-
-        .diff-badge {
-            font-size: 9px;
-            font-weight: 800;
-            padding: 2px 6px;
-            border-radius: 10px;
-            letter-spacing: 0.2px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.25);
-            white-space: nowrap;
-        }
-
-        .diff-badge.diff-easy {
-            background: #10b981;
-            color: #022c22;
-        }
-
-        .diff-badge.diff-normal {
-            background: #f59e0b;
-            color: #451a03;
-        }
-
-        .diff-badge.diff-hard {
-            background: #ef4444;
-            color: #450a0a;
-            animation: pulseWarning 1s infinite alternate;
-        }
-
-        .stage-badge {
-            font-size: 9px;
-            font-weight: 800;
-            padding: 2px 6px;
-            border-radius: 10px;
-            letter-spacing: 0.2px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-            white-space: nowrap;
-        }
-
-        .stage-badge.stage-1 {
-            background: #38bdf8;
-            color: #082f49;
-        }
-
-        .stage-badge.stage-2 {
-            background: #a855f7;
-            color: #3b0764;
-        }
-
-        .stage-badge.stage-3 {
-            background: #f43f5e;
-            color: #4c0519;
-        }
-
-        @keyframes pulseWarning {
-            0% { transform: scale(1); filter: brightness(1); }
-            100% { transform: scale(1.06); filter: brightness(1.2); }
-        }
-
-        .quest-counter {
-            font-size: 11px;
-            font-weight: 800;
-            color: var(--text-light);
-            white-space: nowrap;
-        }
-
-        /* 右上角得分与连击 */
-        .score-info {
-            text-align: right;
-            min-width: 58px;
-            flex-shrink: 0;
-        }
-
-        .score-label {
-            font-size: 8px;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            font-weight: bold;
-        }
-
-        .score-val {
-            font-size: 17px;
-            font-weight: 900;
-            color: var(--accent-yellow);
-            line-height: 1.1;
-        }
-
-        .combo-badge {
-            font-size: 9px;
-            font-weight: 800;
-            color: #f43f5e;
-            background: rgba(244, 63, 94, 0.15);
-            border: 1px solid rgba(244, 63, 94, 0.35);
-            padding: 1px 4px;
-            border-radius: 6px;
-            display: inline-block;
-            margin-top: 1px;
-            opacity: 0;
-            transform: scale(0.8);
-            transition: all 0.2s ease;
-        }
-
-        .combo-badge.show {
-            opacity: 1;
-            transform: scale(1);
-        }
-
-        /* 倒计时思考指示条与时间显示 */
-        .timer-section {
-            margin: 6px 2px 4px;
-            display: flex;
-            flex-direction: column;
-            gap: 3px;
-            flex-shrink: 0;
-        }
-
-        .timer-meta {
-            display: flex;
-            justify-content: space-between;
-            align-items: baseline;
-            font-size: 11px;
-            font-weight: 800;
-        }
-
-        .timer-rule {
-            color: var(--text-muted);
-        }
-
-        .timer-text {
-            font-size: 15px;
-            font-weight: 900;
-            color: var(--accent-green);
-            font-variant-numeric: tabular-nums;
-            transition: color 0.2s ease;
-        }
-
-        .timer-text.danger {
-            color: #f43f5e;
-            animation: textShake 0.4s infinite;
-        }
-
-        @keyframes textShake {
-            0% { transform: scale(1); }
-            50% { transform: scale(1.18); }
-            100% { transform: scale(1); }
-        }
-
-        .progress-track {
-            width: 100%;
-            height: 10px;
-            background: rgba(255, 255, 255, 0.08);
-            border-radius: 6px;
-            padding: 2px;
-            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
-            position: relative;
-            overflow: hidden;
-        }
-
-        .progress-bar {
-            height: 100%;
-            width: 100%;
-            border-radius: 4px;
-            background: linear-gradient(90deg, #10b981, #34d399);
-            transition: width 0.08s linear, background 0.3s ease;
-            box-shadow: 0 0 10px rgba(16, 185, 129, 0.5);
-        }
-
-        .progress-bar.warning {
-            background: linear-gradient(90deg, #f59e0b, #fbbf24);
-            box-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
-        }
-
-        .progress-bar.danger {
-            background: linear-gradient(90deg, #ef4444, #f87171);
-            box-shadow: 0 0 12px rgba(239, 68, 68, 0.8);
-            animation: barPulsate 0.3s infinite alternate;
-        }
-
-        @keyframes barPulsate {
-            from { filter: brightness(1); }
-            to { filter: brightness(1.3); }
-        }
-
-        /* 游戏主体内容：上算术区、下选项区 */
-        .game-main {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            padding: 4px 2px 2px;
-            min-height: 0;
-        }
-
-        /* 屏幕上方：卡通黑板算术展示区 */
-        .arithmetic-board {
-            flex: 1;
-            max-height: 310px;
-            background: radial-gradient(circle at 50% 30%, #1e293b 0%, #0f172a 100%);
-            border: 4px solid #fed7aa;
-            border-radius: 20px;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4), inset 0 2px 10px rgba(0, 0, 0, 0.6);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            padding: 14px 10px;
-            position: relative;
-            overflow: hidden;
-            margin-bottom: 8px;
-        }
-
-        /* 黑板内边缘虚线卡通边框 */
-        .chalk-frame {
-            position: absolute;
-            inset: 6px;
-            border: 2px dashed rgba(255, 255, 255, 0.16);
-            border-radius: 14px;
-            pointer-events: none;
-        }
-
-        .mode-title-tag {
-            position: absolute;
-            top: 10px;
-            background: rgba(255, 255, 255, 0.1);
-            padding: 2px 10px;
-            border-radius: 10px;
-            font-size: 11px;
-            font-weight: 700;
-            color: var(--accent-blue);
-            letter-spacing: 0.5px;
-        }
-
-        /* 算术公式行：数字 - 运算符 - 数字 = 【结果】 */
-        .formula-row {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-wrap: wrap;
-            gap: 6px;
-            margin-top: 16px;
-            z-index: 1;
-            width: 100%;
-        }
-
-        .math-card {
-            background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
-            color: #1e1b4b;
-            font-weight: 900;
-            font-size: clamp(22px, 5.8vw, 34px);
-            padding: 6px 12px;
-            border-radius: 14px;
-            min-width: 48px;
-            text-align: center;
-            box-shadow: 0 5px 0 #cbd5e1, 0 8px 16px rgba(0,0,0,0.2);
-            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-        }
-
-        .math-operator {
-            background: linear-gradient(135deg, #ec4899, #d946ef);
-            color: #ffffff;
-            width: 38px;
-            height: 38px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 900;
-            font-size: 22px;
-            box-shadow: 0 4px 0 #9d174d, 0 6px 14px rgba(236, 72, 153, 0.35);
-        }
-
-        .math-equal {
-            font-weight: 900;
-            font-size: 28px;
-            color: #e2e8f0;
-            padding: 0 2px;
-        }
-
-        /* 目标填充框 【 ? 】 */
-        .math-slot {
-            min-width: 66px;
-            height: 50px;
-            border: 3px dashed #fbbf24;
-            background: rgba(251, 191, 36, 0.15);
-            border-radius: 15px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 900;
-            font-size: clamp(22px, 5.8vw, 34px);
-            color: #fde047;
-            padding: 0 10px;
-            box-shadow: 0 0 15px rgba(251, 191, 36, 0.3);
-            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-            position: relative;
-        }
-
-        .math-slot.filled {
-            border: 3px solid #10b981;
-            background: #10b981;
-            color: #ffffff;
-            box-shadow: 0 5px 0 #047857, 0 0 20px rgba(16, 185, 129, 0.5);
-            animation: slotBounce 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-        }
-
-        .math-slot.wrong {
-            border: 3px solid #ef4444;
-            background: #ef4444;
-            color: #ffffff;
-            box-shadow: 0 5px 0 #b91c1c, 0 0 20px rgba(239, 68, 68, 0.6);
-            animation: slotShake 0.4s ease;
-        }
-
-        @keyframes slotBounce {
-            0% { transform: scale(0.85); }
-            50% { transform: scale(1.15); }
-            100% { transform: scale(1); }
-        }
-
-        @keyframes slotShake {
-            0%, 100% { transform: translateX(0); }
-            20%, 60% { transform: translateX(-8px); }
-            40%, 80% { transform: translateX(8px); }
-        }
-
-        /* 浮动提示文案 */
-        .board-tip {
-            margin-top: 10px;
-            font-size: 12px;
-            color: var(--text-muted);
-            font-weight: 600;
-            z-index: 1;
-        }
-
-        /* 屏幕下方：4个备选结果卡片按钮区域 */
-        .options-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-            margin-top: auto;
-            flex-shrink: 0;
-            padding-bottom: 2px;
-        }
-
-        .option-btn {
-            position: relative;
-            background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
-            border: none;
-            border-radius: 16px;
-            padding: 14px 6px;
-            min-height: 64px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-family: inherit;
-            font-size: clamp(22px, 5.8vw, 30px);
-            font-weight: 900;
-            color: #ffffff;
-            cursor: pointer;
-            box-shadow: 0 5px 0 #0369a1, 0 8px 18px rgba(2, 132, 199, 0.35);
-            transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
-        }
-
-        .option-btn:nth-child(1) {
-            background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
-            box-shadow: 0 5px 0 #0369a1, 0 8px 18px rgba(2, 132, 199, 0.35);
-        }
-        .option-btn:nth-child(2) {
-            background: linear-gradient(180deg, #fb923c 0%, #ea580c 100%);
-            box-shadow: 0 5px 0 #c2410c, 0 8px 18px rgba(234, 88, 12, 0.35);
-        }
-        .option-btn:nth-child(3) {
-            background: linear-gradient(180deg, #a855f7 0%, #7e22ce 100%);
-            box-shadow: 0 5px 0 #6b21a8, 0 8px 18px rgba(126, 34, 206, 0.35);
-        }
-        .option-btn:nth-child(4) {
-            background: linear-gradient(180deg, #10b981 0%, #059669 100%);
-            box-shadow: 0 5px 0 #047857, 0 8px 18px rgba(5, 150, 105, 0.35);
-        }
-
-        .option-btn:active {
-            transform: translateY(3px);
-            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
-        }
-
-        .option-btn.btn-correct {
-            background: linear-gradient(180deg, #22c55e 0%, #15803d 100%) !important;
-            box-shadow: 0 5px 0 #166534, 0 0 20px rgba(34, 197, 94, 0.6) !important;
-            animation: slotBounce 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-        }
-
-        .option-btn.btn-wrong {
-            background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%) !important;
-            box-shadow: 0 5px 0 #991b1b, 0 0 20px rgba(239, 68, 68, 0.6) !important;
-            animation: slotShake 0.4s ease;
-        }
-
-        .option-btn:disabled {
-            cursor: default;
-            pointer-events: none;
-        }
-
-        /* 模态层与全屏视图（开始选单、结算弹窗、完美通关） */
-        .overlay-screen {
-            position: absolute;
-            inset: 0;
-            background: rgba(15, 23, 42, 0.95);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
-            z-index: 20;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            padding: 16px 14px;
-            text-align: center;
-            opacity: 1;
-            transition: opacity 0.25s ease, visibility 0.25s ease;
-            overflow-y: auto;
-        }
-
-        .overlay-screen[hidden] {
-            display: none;
-            opacity: 0;
-            visibility: hidden;
-        }
-
-        /* 选单卡片 */
-        .menu-card {
-            width: 100%;
-            max-width: 390px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 10px;
-            margin: auto 0;
-        }
-
-        .game-logo-badge {
-            width: 60px;
-            height: 60px;
-            border-radius: 18px;
-            background: linear-gradient(135deg, #f59e0b, #ef4444);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: 0 8px 20px rgba(245, 158, 11, 0.4);
-            font-size: 32px;
-            animation: logoFloat 3s infinite ease-in-out alternate;
-        }
-
-        @keyframes logoFloat {
-            0% { transform: translateY(0) rotate(-4deg); }
-            100% { transform: translateY(-6px) rotate(4deg); }
-        }
-
-        .menu-title {
-            margin: 0;
-            font-size: 25px;
-            font-weight: 900;
-            color: #f8fafc;
-            letter-spacing: 0.5px;
-        }
-
-        .menu-sub {
-            margin: 0;
-            font-size: 12px;
-            color: var(--text-muted);
-            line-height: 1.4;
-        }
-
-        /* 游戏难度选择区（简单10秒，普通5秒，高危3秒） */
-        .difficulty-panel {
-            width: 100%;
-            display: flex;
-            flex-direction: column;
-            gap: 5px;
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 14px;
-            padding: 8px 10px;
-        }
-
-        .difficulty-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 11px;
-            font-weight: 800;
-            color: var(--text-light);
-            padding: 0 2px;
-        }
-
-        .difficulty-header span:last-child {
-            font-size: 10px;
-            color: var(--accent-yellow);
-        }
-
-        .diff-tabs {
-            display: grid;
-            grid-template-columns: 1fr 1fr 1fr;
-            gap: 6px;
-            width: 100%;
-        }
-
-        .diff-tab {
-            background: rgba(255, 255, 255, 0.07);
-            border: 2px solid rgba(255, 255, 255, 0.12);
-            border-radius: 12px;
-            padding: 6px 3px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 2px;
-            cursor: pointer;
-            color: var(--text-light);
-            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-            box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
-            font-family: inherit;
-        }
-
-        .diff-tab:active {
-            transform: translateY(2px);
-            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
-        }
-
-        .diff-tab.active {
-            border-color: #fbbf24;
-            background: rgba(251, 191, 36, 0.18);
-            box-shadow: 0 3px 0 #b45309, 0 0 12px rgba(251, 191, 36, 0.4);
-            transform: scale(1.02);
-        }
-
-        .diff-tab .diff-icon {
-            font-size: 15px;
-        }
-
-        .diff-tab .diff-name {
-            font-size: 12px;
-            font-weight: 900;
-        }
-
-        .diff-tab .diff-time {
-            font-size: 10px;
-            font-weight: 800;
-            color: var(--accent-yellow);
-        }
-
-        /* 关卡题目难度递进提示条（75题：个位数5题 -> 两位数20题 -> 三位数50题） */
-        .rules-bar {
-            width: 100%;
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 12px;
-            padding: 6px 8px;
-            display: flex;
-            justify-content: space-around;
-            font-size: 10px;
-            font-weight: 700;
-        }
-
-        .rule-item {
-            display: flex;
-            flex-direction: column;
-            gap: 1px;
-        }
-
-        .rule-item span:first-child {
-            color: var(--text-muted);
-        }
-
-        .rule-item span:last-child {
-            color: var(--accent-blue);
-        }
-
-        /* 模式选择按钮列表 */
-        .mode-selection-grid {
-            width: 100%;
-            display: flex;
-            flex-direction: column;
-            gap: 7px;
-            margin-top: 1px;
-        }
-
-        .mode-btn {
-            width: 100%;
-            padding: 9px 12px;
-            border-radius: 13px;
-            border: none;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-family: inherit;
-            font-weight: 800;
-            font-size: 14px;
-            color: #ffffff;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-
-        .mode-btn:active {
-            transform: translateY(3px);
-            box-shadow: 0 1px 0 rgba(0,0,0,0.4) !important;
-        }
-
-        .mode-btn .mode-icon {
-            width: 32px;
-            height: 32px;
-            border-radius: 9px;
-            background: rgba(255, 255, 255, 0.2);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 18px;
-            font-weight: 900;
-        }
-
-        .mode-btn.add {
-            background: linear-gradient(135deg, #6366f1, #4f46e5);
-            box-shadow: 0 4px 0 #3730a3;
-        }
-        .mode-btn.sub {
-            background: linear-gradient(135deg, #ef4444, #dc2626);
-            box-shadow: 0 4px 0 #991b1b;
-        }
-        .mode-btn.mul {
-            background: linear-gradient(135deg, #f59e0b, #d97706);
-            box-shadow: 0 4px 0 #92400e;
-        }
-        .mode-btn.div {
-            background: linear-gradient(135deg, #10b981, #059669);
-            box-shadow: 0 4px 0 #065f46;
-        }
-        .mode-btn.mix {
-            background: linear-gradient(135deg, #ec4899, #8b5cf6);
-            box-shadow: 0 4px 0 #6b21a8;
-        }
-
-        .home-link {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            color: var(--text-muted);
-            font-size: 12px;
-            text-decoration: none;
-            font-weight: 700;
-            margin-top: 3px;
-            transition: color 0.15s ease;
-        }
-
-        .home-link:hover {
-            color: var(--text-light);
-        }
-
-        /* 游戏结束 / 完美通关卡片 */
-        .modal-card {
-            width: 100%;
-            max-width: 360px;
-            background: #1e1b4b;
-            border: 2px solid rgba(255, 255, 255, 0.15);
-            border-radius: 22px;
-            padding: 20px 16px;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 12px;
-            animation: modalPop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-        }
-
-        @keyframes modalPop {
-            0% { transform: scale(0.85); opacity: 0; }
-            100% { transform: scale(1); opacity: 1; }
-        }
-
-        .modal-icon {
-            font-size: 46px;
-            line-height: 1;
-        }
-
-        .modal-title {
-            margin: 0;
-            font-size: 22px;
-            font-weight: 900;
-            color: #ffffff;
-        }
-
-        .modal-desc {
-            margin: 0;
-            font-size: 13px;
-            color: var(--text-muted);
-            line-height: 1.5;
-        }
-
-        .modal-stats {
-            width: 100%;
-            background: rgba(0, 0, 0, 0.25);
-            border-radius: 14px;
-            padding: 10px 12px;
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-        }
-
-        .stat-box {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            text-align: center;
-        }
-
-        .stat-title {
-            font-size: 11px;
-            color: var(--text-muted);
-            font-weight: 700;
-        }
-
-        .stat-num {
-            font-size: 18px;
-            font-weight: 900;
-            color: var(--accent-yellow);
-            margin-top: 2px;
-        }
-
-        .modal-actions {
-            width: 100%;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            margin-top: 4px;
-        }
-
-        .primary-action-btn {
-            width: 100%;
-            padding: 12px;
-            border-radius: 14px;
-            border: none;
-            background: linear-gradient(180deg, #10b981 0%, #059669 100%);
-            box-shadow: 0 4px 0 #047857;
-            color: #ffffff;
-            font-size: 16px;
-            font-weight: 900;
-            font-family: inherit;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-
-        .primary-action-btn:active {
-            transform: translateY(2px);
-            box-shadow: 0 2px 0 #047857;
-        }
-
-        .secondary-action-btn {
-            width: 100%;
-            padding: 10px;
-            border-radius: 12px;
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            background: rgba(255, 255, 255, 0.08);
-            color: var(--text-light);
-            font-size: 13px;
-            font-weight: 700;
-            font-family: inherit;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-
-        .secondary-action-btn:active {
-            background: rgba(255, 255, 255, 0.15);
-        }
-
-        /* 胜利全屏彩带 Canvas */
-        #confettiCanvas {
-            position: absolute;
-            inset: 0;
-            pointer-events: none;
-            z-index: 30;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>趣味数学大冒险 · 75关极速心算</title>
+<style>
+  :root {
+    --bg: radial-gradient(circle at 50% 10%, #312e81 0%, #111827 65%, #030712 100%);
+    --card: rgba(30, 27, 75, 0.85);
+    --glass: rgba(255, 255, 255, 0.07);
+    --border: rgba(255, 255, 255, 0.14);
+    --gold: #fbbf24;
+    --green: #34d399;
+    --red: #fb7185;
+    --cyan: #38bdf8;
+    --violet: #a78bfa;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: #030712;
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+  }
+
+  .viewport {
+    width: 100%; height: 100%;
+    min-height: 100dvh;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+
+  .app {
+    position: relative;
+    z-index: 2;
+    width: min(100%, 460px);
+    height: 100%;
+    max-height: 860px;
+    background: linear-gradient(180deg, #1e1b4b 0%, #0f172a 100%);
+    border-radius: 26px;
+    border: 1px solid var(--border);
+    box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: calc(env(safe-area-inset-top, 8px) + 8px) 14px calc(env(safe-area-inset-bottom, 8px) + 10px);
+  }
+  @media (max-width: 480px) and (orientation: portrait) {
+    .app {
+      width: 100vw; height: 100dvh; max-height: none;
+      border-radius: 0; border: none; box-shadow: none;
+    }
+  }
+
+  /* 顶部栏 */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    flex-shrink: 0;
+  }
+  .home-btn {
+    padding: 6px 11px;
+    border-radius: 999px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    color: var(--cyan);
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .vol-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+  }
+  .vol-wrap input[type="range"] { width: 68px; accent-color: var(--gold); }
+  .vol-btn { background: none; border: none; color: var(--gold); font-size: 14px; cursor: pointer; }
+
+  /* 屏幕切换 */
+  .screen {
+    flex: 1;
+    display: none;
+    flex-direction: column;
+    overflow-y: auto;
+    padding-top: 10px;
+  }
+  .screen.active { display: flex; }
+
+  /* === 首页 === */
+  .hero {
+    text-align: center;
+    margin-bottom: 14px;
+  }
+  .hero-badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(251, 191, 36, 0.16);
+    border: 1px solid rgba(251, 191, 36, 0.4);
+    color: var(--gold);
+    font-size: 11px;
+    font-weight: 800;
+    margin-bottom: 6px;
+  }
+  .hero h1 {
+    font-size: 28px;
+    font-weight: 900;
+    background: linear-gradient(135deg, #fde68a, #38bdf8 55%, #f472b6);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .hero p { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  .section-lbl {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 700;
+    margin: 10px 0 6px;
+  }
+  .op-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+  }
+  .chip {
+    border: 1px solid var(--border);
+    background: var(--glass);
+    color: var(--text);
+    border-radius: 12px;
+    padding: 10px 4px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .chip .sym { font-size: 19px; font-weight: 900; display: block; }
+  .chip .lbl { font-size: 11px; color: var(--muted); }
+  .chip.active {
+    background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    border-color: #c4b5fd;
+    box-shadow: 0 4px 14px rgba(99,102,241,0.45);
+  }
+  .chip.active .lbl { color: #fff; }
+
+  .diff-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .diff-card {
+    border: 1px solid var(--border);
+    background: var(--glass);
+    border-radius: 14px;
+    padding: 10px 6px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .diff-card strong { display: block; font-size: 14px; }
+  .diff-card span { font-size: 11px; color: var(--muted); }
+  .diff-card.active {
+    background: rgba(251, 191, 36, 0.16);
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+
+  .life-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .stage-map {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-top: 12px;
+    background: rgba(0,0,0,0.22);
+    padding: 10px;
+    border-radius: 14px;
+    border: 1px solid rgba(255,255,255,0.06);
+    text-align: center;
+    font-size: 11px;
+  }
+  .stage-map b { display: block; font-size: 12px; color: var(--gold); margin-bottom: 2px; }
+
+  .best-banner {
+    margin-top: 10px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: rgba(52, 211, 153, 0.1);
+    border: 1px solid rgba(52, 211, 153, 0.28);
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--green);
+  }
+
+  .start-btn {
+    margin-top: auto;
+    padding: 15px;
+    border: none;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #fbbf24, #f97316);
+    color: #1f1103;
+    font-size: 18px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    cursor: pointer;
+    box-shadow: 0 6px 0 #b45309, 0 10px 24px rgba(249,115,22,0.4);
+    transition: transform 0.1s;
+  }
+  .start-btn:active { transform: translateY(3px); box-shadow: 0 3px 0 #b45309; }
+
+  /* === 答题页 === */
+  .play-hud {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .pill {
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 800;
+  }
+  .prog-bar {
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.1);
+    overflow: hidden;
+    margin-bottom: 10px;
+  }
+  .prog-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #34d399, #38bdf8, #fbbf24);
+    transition: width 0.25s;
+  }
+
+  /* 题目黑板卡片 */
+  .chalkboard {
+    position: relative;
+    background: linear-gradient(160deg, #172554, #0f172a);
+    border: 2px solid rgba(56, 189, 248, 0.35);
+    border-radius: 20px;
+    padding: 16px 14px 18px;
+    text-align: center;
+    box-shadow: inset 0 0 28px rgba(0,0,0,0.45), 0 10px 26px rgba(0,0,0,0.35);
+    margin-bottom: 10px;
+  }
+  .chalkboard.shake { animation: shake 0.32s; border-color: var(--red); }
+  .chalkboard.flash { border-color: var(--green); box-shadow: 0 0 25px rgba(52,211,153,0.4); }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-8px); }
+    75% { transform: translateX(8px); }
+  }
+
+  .timer-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .timer-bar {
+    height: 7px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.1);
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+  .timer-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #34d399, #fbbf24);
+    transition: width 0.08s linear;
+  }
+  .timer-fill.danger { background: linear-gradient(90deg, #fb7185, #ef4444); }
+
+  .question-text {
+    font-size: clamp(32px, 8vw, 44px);
+    font-weight: 900;
+    letter-spacing: 2px;
+    color: #fff;
+    margin-bottom: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+  .answer-box {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 150px;
+    height: 52px;
+    padding: 0 18px;
+    border-radius: 14px;
+    background: rgba(255,255,255,0.08);
+    border: 2px solid var(--cyan);
+    font-size: 32px;
+    font-weight: 900;
+    color: var(--gold);
+    font-variant-numeric: tabular-nums;
+  }
+  .combo-tag {
+    position: absolute;
+    top: 12px; right: 14px;
+    font-size: 12px;
+    font-weight: 900;
+    color: #fb923c;
+  }
+
+  /* 3D 触感数字键盘 */
+  .keypad {
+    margin-top: auto;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .key {
+    height: 56px;
+    border: none;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #334155, #1e293b);
+    color: #fff;
+    font-size: 24px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #0f172a;
+    transition: transform 0.08s;
+  }
+  .key:active { transform: translateY(3px); box-shadow: 0 1px 0 #0f172a; }
+  .key-del { background: linear-gradient(180deg, #9f1239, #881337); font-size: 18px; }
+  .key-ok { background: linear-gradient(180deg, #10b981, #059669); font-size: 18px; }
+
+  /* === 结算页 === */
+  .result-box {
+    text-align: center;
+    padding: 16px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+  }
+  .result-emoji { font-size: 56px; }
+  .result-box h2 { font-size: 26px; color: var(--gold); }
+  .result-stats {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .r-stat {
+    background: var(--glass);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 10px 6px;
+  }
+  .r-stat b { display: block; font-size: 20px; color: var(--cyan); }
+  .r-stat span { font-size: 11px; color: var(--muted); }
+
+  .review-card {
+    width: 100%;
+    background: rgba(251, 113, 133, 0.12);
+    border: 1px solid rgba(251, 113, 133, 0.35);
+    border-radius: 14px;
+    padding: 12px;
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  #confettiCanvas {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 50;
+  }
+</style>
 </head>
 <body>
-    <div class="page-viewport">
-        <!-- 背景漂浮数学符号 -->
-        <div class="floating-math-bg" aria-hidden="true">
-            <div class="float-symbol" style="top: 10%; left: 8%; font-size: 40px; animation-delay: 0s;">+</div>
-            <div class="float-symbol" style="top: 25%; right: 12%; font-size: 48px; animation-delay: 2s;">×</div>
-            <div class="float-symbol" style="top: 60%; left: 14%; font-size: 44px; animation-delay: 4s;">÷</div>
-            <div class="float-symbol" style="top: 75%; right: 10%; font-size: 46px; animation-delay: 1s;">−</div>
-            <div class="float-symbol" style="top: 40%; left: 85%; font-size: 36px; animation-delay: 3s;">=</div>
-            <div class="float-symbol" style="top: 85%; left: 45%; font-size: 32px; animation-delay: 5s;">%</div>
+  <canvas id="confettiCanvas"></canvas>
+  <div class="viewport">
+    <div class="app">
+      <div class="topbar">
+        <a class="home-btn" href="../index.html">← 首页</a>
+        <div class="vol-wrap">
+          <button class="vol-btn" id="bgmBtn" title="背景音乐">🎵</button>
+          <input type="range" id="volSlider" min="0" max="100" value="30">
+          <span id="volText">30%</span>
+        </div>
+      </div>
+
+      <!-- 首页设置 -->
+      <section class="screen active" id="homeScreen">
+        <div class="hero">
+          <span class="hero-badge">75关阶梯心算挑战</span>
+          <h1>趣味数学大冒险</h1>
+          <p>个位数 → 两位数 → 三位数，层层进阶锻炼脑力！</p>
         </div>
 
-        <!-- 游戏主容器（竖屏全屏、横屏留白） -->
-        <main class="game-app" id="gameApp">
-            <!-- 顶部 HUD -->
-            <header class="game-header">
-                <!-- 左上角独立 BGM 和 SFX 音频开关，以及音量调节滑轨 (默认30%) -->
-                <div class="audio-controls" aria-label="音频控制">
-                    <button id="bgmToggleBtn" class="icon-btn" title="背景音乐开关 (默认开)" type="button" aria-label="背景音乐">
-                        <svg viewBox="0 0 24 24">
-                            <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
-                        </svg>
-                    </button>
-                    <button id="sfxToggleBtn" class="icon-btn" title="点击音效开关 (默认开)" type="button" aria-label="游戏音效">
-                        <svg viewBox="0 0 24 24">
-                            <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
-                        </svg>
-                    </button>
-                    <!-- 音量调节滑轨 (默认30%) -->
-                    <div class="volume-slider-wrap" title="声音调节滑轨 (默认30%)">
-                        <input type="range" id="volumeSlider" min="0" max="100" value="30" class="volume-slider" aria-label="音量调节滑轨">
-                        <span id="volumePercent" class="volume-label">30%</span>
-                    </div>
-                </div>
+        <div class="section-lbl">选择运算类型</div>
+        <div class="op-grid" id="opGrid">
+          <div class="chip active" data-op="add"><span class="sym">+</span><span class="lbl">加法</span></div>
+          <div class="chip" data-op="sub"><span class="sym">−</span><span class="lbl">减法</span></div>
+          <div class="chip" data-op="mul"><span class="sym">×</span><span class="lbl">乘法</span></div>
+          <div class="chip" data-op="div"><span class="sym">÷</span><span class="lbl">除法</span></div>
+          <div class="chip" data-op="mix"><span class="sym">★</span><span class="lbl">混合</span></div>
+        </div>
 
-                <!-- 中间：关卡阶段与难度指示 -->
-                <div class="stage-badge-wrap">
-                    <div class="badges-row">
-                        <div id="diffBadge" class="diff-badge diff-normal">⚡ 普通 5s</div>
-                        <div id="stageBadge" class="stage-badge stage-1">🌱 个位数</div>
-                    </div>
-                    <div id="questCounter" class="quest-counter">第 1 / 75 题</div>
-                </div>
+        <div class="section-lbl">选择思考时间</div>
+        <div class="diff-grid" id="diffGrid">
+          <div class="diff-card" data-sec="10"><strong>简单</strong><span>10 秒 / 题</span></div>
+          <div class="diff-card active" data-sec="5"><strong>普通</strong><span>5 秒 / 题</span></div>
+          <div class="diff-card" data-sec="3"><strong>高危</strong><span>3 秒 / 题</span></div>
+        </div>
 
-                <!-- 右上角：得分与连击统计 -->
-                <div class="score-info">
-                    <div class="score-label">SCORE</div>
-                    <div id="scoreVal" class="score-val">0</div>
-                    <div><span id="comboBadge" class="combo-badge">Combo x0</span></div>
-                </div>
-            </header>
+        <div class="section-lbl">生命模式</div>
+        <div class="life-grid" id="lifeGrid">
+          <div class="diff-card active" data-lives="3"><strong>🛡️ 护盾模式</strong><span>3 颗心容错</span></div>
+          <div class="diff-card" data-lives="1"><strong>⚡ 极速一命</strong><span>错题即结束</span></div>
+        </div>
 
-            <!-- 倒计时进度条与秒数 -->
-            <section class="timer-section" aria-label="思考倒计时">
-                <div class="timer-meta">
-                    <span id="timerRuleText" class="timer-rule">思考限时: 5秒</span>
-                    <span id="timerCountdownText" class="timer-text">5.0s</span>
-                </div>
-                <div class="progress-track">
-                    <div id="progressBar" class="progress-bar"></div>
-                </div>
-            </section>
+        <div class="stage-map">
+          <div><b>青铜 · 1~5关</b>个位数热身</div>
+          <div><b>白银 · 6~25关</b>两位数阶梯</div>
+          <div><b>黄金 · 26~75关</b>三位数冲刺</div>
+        </div>
 
-            <!-- 主答题区：上为算术展示区，下为4个选项 -->
-            <section class="game-main">
-                <!-- 算术区域：数字 - 运算符 - 数字 = 【结果】 -->
-                <div class="arithmetic-board" id="arithmeticBoard">
-                    <div class="chalk-frame"></div>
-                    <div id="modeTitleTag" class="mode-title-tag">加法大挑战</div>
+        <div class="best-banner">
+          <span>🏆 当前组合最高纪录</span>
+          <span id="homeBest">第 0 关 · 0 分</span>
+        </div>
 
-                    <div class="formula-row" id="formulaRow">
-                        <div class="math-card" id="numACard">7</div>
-                        <div class="math-operator" id="operatorCard">+</div>
-                        <div class="math-card" id="numBCard">8</div>
-                        <div class="math-equal">=</div>
-                        <div class="math-slot" id="answerSlot">【 ? 】</div>
-                    </div>
+        <button class="start-btn" id="startBtn">🚀 开始冒险</button>
+      </section>
 
-                    <div class="board-tip" id="boardTip">请从下方选择正确答案填充</div>
-                </div>
+      <!-- 答题页 -->
+      <section class="screen" id="playScreen">
+        <div class="play-hud">
+          <span class="pill" id="stagePill" style="color:var(--gold)">第 1/75 关</span>
+          <span class="pill" id="livesPill" style="color:var(--red)">❤️❤️❤️</span>
+          <span class="pill" id="scorePill" style="color:var(--cyan)">0 分</span>
+        </div>
+        <div class="prog-bar"><div class="prog-fill" id="progFill"></div></div>
 
-                <!-- 下方4个备选结果按钮 -->
-                <div class="options-grid" id="optionsGrid">
-                    <button class="option-btn" type="button" data-index="0">15</button>
-                    <button class="option-btn" type="button" data-index="1">14</button>
-                    <button class="option-btn" type="button" data-index="2">16</button>
-                    <button class="option-btn" type="button" data-index="3">12</button>
-                </div>
-            </section>
+        <div class="chalkboard" id="chalkboard">
+          <span class="combo-tag" id="comboTag"></span>
+          <div class="timer-row">
+            <span id="tierLabel">青铜阶段 · 个位数</span>
+            <span id="timeLeftText">5.0s</span>
+          </div>
+          <div class="timer-bar"><div class="timer-fill" id="timerFill"></div></div>
+          <div class="question-text" id="questionText">3 + 4 = ?</div>
+          <div class="answer-box" id="answerBox">_</div>
+        </div>
 
-            <!-- 模式选择菜单遮罩层 -->
-            <div id="menuScreen" class="overlay-screen">
-                <div class="menu-card">
-                    <div class="game-logo-badge">🧮</div>
-                    <h1 class="menu-title">趣味数学大冒险</h1>
-                    <p class="menu-sub">加减乘除极速心算冲关！考验脑力与手速</p>
+        <div class="keypad">
+          <button class="key" data-k="1">1</button>
+          <button class="key" data-k="2">2</button>
+          <button class="key" data-k="3">3</button>
+          <button class="key" data-k="4">4</button>
+          <button class="key" data-k="5">5</button>
+          <button class="key" data-k="6">6</button>
+          <button class="key" data-k="7">7</button>
+          <button class="key" data-k="8">8</button>
+          <button class="key" data-k="9">9</button>
+          <button class="key key-del" data-k="del">⌫ 退格</button>
+          <button class="key" data-k="0">0</button>
+          <button class="key key-ok" data-k="ok">✓ 确认</button>
+        </div>
+      </section>
 
-                    <!-- 游戏难度选择：简单10s / 普通5s / 高危3s（决定每题思考时间） -->
-                    <div class="difficulty-panel">
-                        <div class="difficulty-header">
-                            <span>⏱️ 游戏难度（每题思考时间）</span>
-                            <span id="currentDiffDesc">当前: 普通 (5秒/题)</span>
-                        </div>
-                        <div class="diff-tabs" id="diffTabs">
-                            <button class="diff-tab" type="button" data-diff="easy">
-                                <span class="diff-icon">🌱</span>
-                                <span class="diff-name">简单</span>
-                                <span class="diff-time">10秒</span>
-                            </button>
-                            <button class="diff-tab active" type="button" data-diff="normal">
-                                <span class="diff-icon">⚡</span>
-                                <span class="diff-name">普通</span>
-                                <span class="diff-time">5秒</span>
-                            </button>
-                            <button class="diff-tab" type="button" data-diff="hard">
-                                <span class="diff-icon">🔥</span>
-                                <span class="diff-name">高危</span>
-                                <span class="diff-time">3秒</span>
-                            </button>
-                        </div>
-                    </div>
+      <!-- 结算页 -->
+      <section class="screen" id="resultScreen">
+        <div class="result-box">
+          <div class="result-emoji" id="resEmoji">🏆</div>
+          <h2 id="resTitle">冒险结束</h2>
+          <p id="resSub" style="font-size:13px;color:var(--muted)"></p>
 
-                    <!-- 关卡题目难度平滑递进规则（75题：个位数5题 -> 两位数20题 -> 三位数50题） -->
-                    <div class="rules-bar">
-                        <div class="rule-item">
-                            <span>第 1 - 5 题</span>
-                            <span>个位数 (5题)</span>
-                        </div>
-                        <div class="rule-item">
-                            <span>第 6 - 25 题</span>
-                            <span>1~ 到 9~ (20题)</span>
-                        </div>
-                        <div class="rule-item">
-                            <span>第 26 - 75 题</span>
-                            <span>1~~ 到 9~~ (50题)</span>
-                        </div>
-                    </div>
+          <div class="result-stats">
+            <div class="r-stat"><b id="resLvl">0</b><span>通过关卡</span></div>
+            <div class="r-stat"><b id="resScore">0</b><span>最终得分</span></div>
+            <div class="r-stat"><b id="resStreak">0</b><span>最高连击</span></div>
+          </div>
 
-                    <!-- 运算类型选择（加减乘除任意一项进入游戏） -->
-                    <div class="mode-selection-grid">
-                        <button class="mode-btn add" type="button" data-mode="+">
-                            <span class="mode-icon">+</span>
-                            <span>加法大挑战</span>
-                            <span>75关平滑进阶冲关 →</span>
-                        </button>
-                        <button class="mode-btn sub" type="button" data-mode="-">
-                            <span class="mode-icon">−</span>
-                            <span>减法大冲关</span>
-                            <span>75关平滑进阶冲关 →</span>
-                        </button>
-                        <button class="mode-btn mul" type="button" data-mode="*">
-                            <span class="mode-icon">×</span>
-                            <span>乘法极速战</span>
-                            <span>75关平滑进阶冲关 →</span>
-                        </button>
-                        <button class="mode-btn div" type="button" data-mode="/">
-                            <span class="mode-icon">÷</span>
-                            <span>除法神机营</span>
-                            <span>75关平滑进阶冲关 →</span>
-                        </button>
-                        <button class="mode-btn mix" type="button" data-mode="mix">
-                            <span class="mode-icon">🔀</span>
-                            <span>四则混合全能王</span>
-                            <span>75关随机四则 →</span>
-                        </button>
-                    </div>
+          <div class="review-card" id="reviewCard" style="display:none"></div>
 
-                    <a href="../index.html" class="home-link">← 返回游戏主页</a>
-                </div>
-            </div>
-
-            <!-- 游戏结束分数弹窗 -->
-            <div id="gameOverScreen" class="overlay-screen" hidden>
-                <div class="modal-card">
-                    <div class="modal-icon" id="overIcon">⏰</div>
-                    <h2 class="modal-title" id="overTitle">时间用完啦！</h2>
-                    <p class="modal-desc" id="overDesc">遗憾未能过关，再接再厉！</p>
-
-                    <div class="modal-stats">
-                        <div class="stat-box">
-                            <span class="stat-title">最终得分</span>
-                            <span class="stat-num" id="overScore">0</span>
-                        </div>
-                        <div class="stat-box">
-                            <span class="stat-title">闯关进度</span>
-                            <span class="stat-num" id="overProgress">0 / 75</span>
-                        </div>
-                        <div class="stat-box">
-                            <span class="stat-title">游戏难度</span>
-                            <span class="stat-num" id="overDiff" style="font-size: 15px;">普通 (5s)</span>
-                        </div>
-                        <div class="stat-box">
-                            <span class="stat-title">最高连击</span>
-                            <span class="stat-num" id="overMaxCombo">0</span>
-                        </div>
-                    </div>
-
-                    <div class="modal-actions">
-                        <button id="retryBtn" class="primary-action-btn" type="button">再来一局</button>
-                        <button id="changeModeBtn" class="secondary-action-btn" type="button">换个模式 / 难度</button>
-                        <a href="../index.html" class="home-link" style="align-self: center;">返回游戏首页</a>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 恭喜完美通关弹窗 -->
-            <div id="victoryScreen" class="overlay-screen" hidden>
-                <div class="modal-card">
-                    <div class="modal-icon">🏆</div>
-                    <h2 class="modal-title" style="color: #fbbf24;">恭喜完美通关！</h2>
-                    <p class="modal-desc">太不可思议了！你成功完成了全部 75 道算术极速考验！</p>
-
-                    <div class="modal-stats">
-                        <div class="stat-box">
-                            <span class="stat-title">通关总分</span>
-                            <span class="stat-num" id="vicScore">0</span>
-                        </div>
-                        <div class="stat-box">
-                            <span class="stat-title">挑战难度</span>
-                            <span class="stat-num" id="vicDiff" style="font-size: 15px; color: #10b981;">普通 (5s)</span>
-                        </div>
-                        <div class="stat-box">
-                            <span class="stat-title">总用时</span>
-                            <span class="stat-num" id="vicTime">0s</span>
-                        </div>
-                        <div class="stat-box">
-                            <span class="stat-title">算术称号</span>
-                            <span class="stat-num" style="font-size: 15px; color: #a855f7;">心算大宗师</span>
-                        </div>
-                    </div>
-
-                    <div class="modal-actions">
-                        <button id="vicRetryBtn" class="primary-action-btn" type="button">再战一局</button>
-                        <button id="vicModeBtn" class="secondary-action-btn" type="button">选择其他模式 / 难度</button>
-                        <a href="../index.html" class="home-link" style="align-self: center;">返回游戏首页</a>
-                    </div>
-                </div>
-            </div>
-        </main>
+          <div style="display:flex;gap:10px;width:100%;margin-top:auto">
+            <button class="start-btn" style="flex:1;background:linear-gradient(135deg,#475569,#334155);color:#fff;box-shadow:0 5px 0 #1e293b;font-size:15px" id="backHomeBtn">返回设置</button>
+            <button class="start-btn" style="flex:1;font-size:15px" id="retryBtn">再来一次</button>
+          </div>
+        </div>
+      </section>
     </div>
-
-    <!-- 完美通关礼花画板 -->
-    <canvas id="confettiCanvas"></canvas>
-
-    <script>
-        (function () {
-            'use strict';
-
-            // ==========================================
-            // 1. Web Audio 纯前端程序化高表现力音乐与音效引擎
-            // ==========================================
-            class SoundEngine {
-                constructor() {
-                    this.ctx = null;
-                    this.bgmGain = null;
-                    this.sfxGain = null;
-                    this.masterGain = null;
-
-                    // 用户设置：默认开启，音量30%
-                    this.bgmEnabled = true;
-                    this.sfxEnabled = true;
-                    this.volume = 0.3; // 默认停在 30%
-
-                    // BGM 序列器状态
-                    this.isPlayingBgm = false;
-                    this.bgmTimer = null;
-                    this.bgmStage = 1; // 1: 舒缓 (1-5题), 2: 有节奏 (6-25题), 3: 紧迫感 (26-75题)
-                    this.bgmStep = 0;
-
-                    this.loadSettings();
-                }
-
-                loadSettings() {
-                    const bgmPref = localStorage.getItem('webgame-shuxue-bgm');
-                    if (bgmPref !== null) this.bgmEnabled = (bgmPref === 'true');
-                    const sfxPref = localStorage.getItem('webgame-shuxue-sfx');
-                    if (sfxPref !== null) this.sfxEnabled = (sfxPref === 'true');
-                    const volPref = localStorage.getItem('webgame-shuxue-volume');
-                    if (volPref !== null) {
-                        const parsed = Number(volPref);
-                        if (!isNaN(parsed) && parsed >= 0 && parsed <= 100) {
-                            this.volume = parsed / 100;
-                        }
-                    } else {
-                        this.volume = 0.3; // 默认停在 30%
-                    }
-                }
-
-                saveSettings() {
-                    localStorage.setItem('webgame-shuxue-bgm', this.bgmEnabled.toString());
-                    localStorage.setItem('webgame-shuxue-sfx', this.sfxEnabled.toString());
-                    localStorage.setItem('webgame-shuxue-volume', Math.round(this.volume * 100).toString());
-                }
-
-                initCtx() {
-                    if (!this.ctx) {
-                        const AudioContext = window.AudioContext || window.webkitAudioContext;
-                        if (!AudioContext) return false;
-                        this.ctx = new AudioContext();
-
-                        this.masterGain = this.ctx.createGain();
-                        this.masterGain.gain.setValueAtTime(this.volume, this.ctx.currentTime);
-                        this.masterGain.connect(this.ctx.destination);
-
-                        this.bgmGain = this.ctx.createGain();
-                        this.bgmGain.gain.setValueAtTime(this.bgmEnabled ? 1.0 : 0.0, this.ctx.currentTime);
-                        this.bgmGain.connect(this.masterGain);
-
-                        this.sfxGain = this.ctx.createGain();
-                        this.sfxGain.gain.setValueAtTime(this.sfxEnabled ? 1.0 : 0.0, this.ctx.currentTime);
-                        this.sfxGain.connect(this.masterGain);
-                    }
-
-                    if (this.ctx.state === 'suspended') {
-                        this.ctx.resume();
-                    }
-                    return true;
-                }
-
-                // 调节主音量滑轨
-                setVolume(volRatio) {
-                    this.volume = Math.max(0, Math.min(1, volRatio));
-                    this.saveSettings();
-                    if (this.masterGain && this.ctx) {
-                        this.masterGain.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.02);
-                    }
-                }
-
-                toggleBgm() {
-                    this.bgmEnabled = !this.bgmEnabled;
-                    this.saveSettings();
-                    if (this.bgmGain && this.ctx) {
-                        this.bgmGain.gain.setTargetAtTime(this.bgmEnabled ? 1.0 : 0.0, this.ctx.currentTime, 0.05);
-                    }
-                    if (this.bgmEnabled && !this.isPlayingBgm) {
-                        this.startBgm(this.bgmStage);
-                    }
-                    return this.bgmEnabled;
-                }
-
-                toggleSfx() {
-                    this.sfxEnabled = !this.sfxEnabled;
-                    this.saveSettings();
-                    if (this.sfxGain && this.ctx) {
-                        this.sfxGain.gain.setTargetAtTime(this.sfxEnabled ? 1.0 : 0.0, this.ctx.currentTime, 0.05);
-                    }
-                    return this.sfxEnabled;
-                }
-
-                // 专为背景音乐设计的富有表现力的音符合成 (带完整的 ADSR 包络，音质丰满温暖)
-                playBgmNote(freq, type = 'triangle', duration = 0.22, gain = 0.55) {
-                    if (!this.initCtx() || !this.bgmEnabled) return;
-                    const now = this.ctx.currentTime;
-                    const osc = this.ctx.createOscillator();
-                    const noteGain = this.ctx.createGain();
-
-                    osc.type = type;
-                    osc.frequency.setValueAtTime(freq, now);
-
-                    // ADSR 曲线：快起、保音、平滑释放，保证音量充足且不突兀
-                    noteGain.gain.setValueAtTime(0.001, now);
-                    noteGain.gain.linearRampToValueAtTime(gain, now + 0.015);
-                    noteGain.gain.setValueAtTime(gain * 0.8, now + duration * 0.7);
-                    noteGain.gain.linearRampToValueAtTime(0.0001, now + duration);
-
-                    osc.connect(noteGain);
-                    noteGain.connect(this.bgmGain);
-
-                    osc.start(now);
-                    osc.stop(now + duration);
-                }
-
-                // 背景音乐底鼓与贝斯根音 (提供浑厚富有律动的低频节奏)
-                playBgmBass(freq, duration = 0.3, gain = 0.45) {
-                    if (!this.initCtx() || !this.bgmEnabled) return;
-                    const now = this.ctx.currentTime;
-                    const osc = this.ctx.createOscillator();
-                    const noteGain = this.ctx.createGain();
-
-                    osc.type = 'sine';
-                    osc.frequency.setValueAtTime(freq, now);
-
-                    noteGain.gain.setValueAtTime(0.001, now);
-                    noteGain.gain.linearRampToValueAtTime(gain, now + 0.02);
-                    noteGain.gain.linearRampToValueAtTime(0.0001, now + duration);
-
-                    osc.connect(noteGain);
-                    noteGain.connect(this.bgmGain);
-
-                    osc.start(now);
-                    osc.stop(now + duration);
-                }
-
-                // 播放短音效
-                playTone(freq, type = 'sine', duration = 0.15, gain = 0.35, dest = null) {
-                    if (!this.initCtx()) return;
-                    const destination = dest || this.sfxGain;
-                    const osc = this.ctx.createOscillator();
-                    const noteGain = this.ctx.createGain();
-
-                    osc.type = type;
-                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
-
-                    noteGain.gain.setValueAtTime(gain, this.ctx.currentTime);
-                    noteGain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + duration);
-
-                    osc.connect(noteGain);
-                    noteGain.connect(destination);
-
-                    osc.start();
-                    osc.stop(this.ctx.currentTime + duration);
-                }
-
-                // SFX 库
-                playClick() {
-                    if (!this.sfxEnabled) return;
-                    this.playTone(680, 'triangle', 0.08, 0.35);
-                }
-
-                playPop() {
-                    if (!this.sfxEnabled) return;
-                    this.playTone(880, 'sine', 0.12, 0.4);
-                }
-
-                playCorrect() {
-                    if (!this.sfxEnabled) return;
-                    // 和谐清脆的双音阶提示音 (E5 -> B5)
-                    this.playTone(659.25, 'triangle', 0.18, 0.45);
-                    setTimeout(() => {
-                        this.playTone(987.77, 'triangle', 0.28, 0.5);
-                    }, 80);
-                }
-
-                playWrong() {
-                    if (!this.sfxEnabled) return;
-                    if (!this.initCtx()) return;
-                    // 下滑重音锯齿波
-                    const osc = this.ctx.createOscillator();
-                    const g = this.ctx.createGain();
-                    osc.type = 'sawtooth';
-                    osc.frequency.setValueAtTime(260, this.ctx.currentTime);
-                    osc.frequency.exponentialRampToValueAtTime(80, this.ctx.currentTime + 0.35);
-
-                    g.gain.setValueAtTime(0.4, this.ctx.currentTime);
-                    g.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 0.35);
-
-                    osc.connect(g);
-                    g.connect(this.sfxGain);
-                    osc.start();
-                    osc.stop(this.ctx.currentTime + 0.35);
-                }
-
-                playTick() {
-                    if (!this.sfxEnabled) return;
-                    this.playTone(1200, 'triangle', 0.04, 0.3);
-                }
-
-                playVictory() {
-                    if (!this.sfxEnabled) return;
-                    // 凯旋曲: C5 -> E5 -> G5 -> C6
-                    const notes = [523.25, 659.25, 783.99, 1046.5];
-                    notes.forEach((freq, idx) => {
-                        setTimeout(() => {
-                            this.playTone(freq, 'triangle', idx === 3 ? 0.6 : 0.22, 0.45);
-                        }, idx * 110);
-                    });
-                }
-
-                // ==========================================
-                // 动态自适应多声部 BGM 引擎
-                // 阶段1 (1-5题): 舒缓音乐 (88 BPM，清脆三角波旋律 + 温暖低音)
-                // 阶段2 (6-25题): 节奏感音乐 (120 BPM，活泼切分律动 + 步行动感低音)
-                // 阶段3 (26-75题): 紧张感音乐 (155 BPM，极速切分琶音 + 紧迫心跳重低音)
-                // ==========================================
-                startBgm(bgmStage = 1) {
-                    this.bgmStage = bgmStage;
-                    if (!this.initCtx()) return;
-                    this.isPlayingBgm = true;
-                    if (this.bgmTimer) clearInterval(this.bgmTimer);
-
-                    this.bgmStep = 0;
-                    this.scheduleNextBgmLoop();
-                }
-
-                updateBgmStage(bgmStage) {
-                    if (this.bgmStage !== bgmStage) {
-                        this.bgmStage = bgmStage;
-                        if (this.isPlayingBgm) {
-                            this.scheduleNextBgmLoop();
-                        }
-                    }
-                }
-
-                scheduleNextBgmLoop() {
-                    if (this.bgmTimer) clearInterval(this.bgmTimer);
-                    if (!this.isPlayingBgm) return;
-
-                    let intervalMs = 170; // 88 BPM
-                    if (this.bgmStage === 2) intervalMs = 125; // 120 BPM
-                    if (this.bgmStage === 3) intervalMs = 96;  // 155 BPM
-
-                    // 16 步主旋律
-                    const stage1Melody = [
-                        261.63, 0, 329.63, 392.00, 523.25, 392.00, 329.63, 0,
-                        349.23, 0, 392.00, 440.00, 392.00, 329.63, 261.63, 0
-                    ];
-                    const stage2Melody = [
-                        261.63, 392.00, 329.63, 523.25, 261.63, 440.00, 392.00, 329.63,
-                        293.66, 392.00, 349.23, 440.00, 392.00, 329.63, 392.00, 523.25
-                    ];
-                    const stage3Melody = [
-                        523.25, 392.00, 440.00, 329.63, 523.25, 392.00, 659.25, 523.25,
-                        587.33, 440.00, 493.88, 349.23, 523.25, 659.25, 783.99, 1046.5
-                    ];
-
-                    // 对应的根音和弦基底 (C - G - F - C)
-                    const bassRoots = [130.81, 98.00, 87.31, 130.81];
-
-                    this.bgmTimer = setInterval(() => {
-                        if (!this.isPlayingBgm || !this.bgmEnabled) return;
-
-                        let melody = stage1Melody;
-                        let waveType = 'triangle';
-                        let noteGain = 0.55;
-
-                        if (this.bgmStage === 2) {
-                            melody = stage2Melody;
-                            waveType = 'triangle';
-                            noteGain = 0.6;
-                        } else if (this.bgmStage === 3) {
-                            melody = stage3Melody;
-                            waveType = 'triangle';
-                            noteGain = 0.65;
-                        }
-
-                        // 播放旋律高音声部
-                        const stepIdx = this.bgmStep % melody.length;
-                        const freq = melody[stepIdx];
-                        if (freq > 0) {
-                            this.playBgmNote(freq, waveType, intervalMs / 1000 * 0.95, noteGain);
-                        }
-
-                        // 播放低音与律动基底 (每 4 步一次根音，阶段 3 加入急促心跳感)
-                        if (stepIdx % 4 === 0) {
-                            const bassFreq = bassRoots[Math.floor(stepIdx / 4) % bassRoots.length];
-                            this.playBgmBass(bassFreq, intervalMs / 1000 * 2.2, 0.45);
-                        }
-
-                        if (this.bgmStage === 3 && stepIdx % 2 === 0) {
-                            // 阶段 3 紧迫感心跳咚咚声
-                            this.playBgmBass(75, 0.1, 0.55);
-                        }
-
-                        this.bgmStep++;
-                    }, intervalMs);
-                }
-
-                stopBgm() {
-                    this.isPlayingBgm = false;
-                    if (this.bgmTimer) {
-                        clearInterval(this.bgmTimer);
-                        this.bgmTimer = null;
-                    }
-                }
-            }
-
-            const sounds = new SoundEngine();
-
-            // ==========================================
-            // 2. 游戏核心状态与配置
-            // ==========================================
-            const TOTAL_QUESTIONS = 75;
-
-            // 1) 游戏难度 (Difficulty): 只影响每题的思考时间
-            // 简单: 10秒, 普通: 5秒, 高危: 3秒
-            const DIFFICULTY_CONFIG = {
-                'easy': {
-                    name: '简单',
-                    time: 10,
-                    badgeClass: 'diff-easy',
-                    label: '🌱 简单 10s',
-                    desc: '当前: 简单 (10秒/题)',
-                    scoreMult: 1.0
-                },
-                'normal': {
-                    name: '普通',
-                    time: 5,
-                    badgeClass: 'diff-normal',
-                    label: '⚡ 普通 5s',
-                    desc: '当前: 普通 (5秒/题)',
-                    scoreMult: 1.5
-                },
-                'hard': {
-                    name: '高危',
-                    time: 3,
-                    badgeClass: 'diff-hard',
-                    label: '🔥 高危 3s',
-                    desc: '当前: 高危 (3秒/题)',
-                    scoreMult: 2.5
-                }
-            };
-
-            // 2) 关卡题目难度递进 (Stage):
-            // 阶段1 (1-5题，5题): 个位数加减乘除
-            // 阶段2 (6-25题，20题): 1~ 加减乘除 1~ 到 9~ 加减乘除 9~
-            // 阶段3 (26-75题，50题): 1~~ 加减乘除 1~~ 到 9~~ 加减乘除 9~~
-            const STAGE_CONFIG = {
-                1: { name: '个位数', label: '🌱 个位数', class: 'stage-1', minQ: 1, maxQ: 5, bgmStage: 1 },
-                2: { name: '两位数', label: '⚡ 两位数', class: 'stage-2', minQ: 6, maxQ: 25, bgmStage: 2 },
-                3: { name: '三位数', label: '🔥 三位数', class: 'stage-3', minQ: 26, maxQ: 75, bgmStage: 3 }
-            };
-
-            const BEST_KEY = 'webgame-shuxue-best';
-
-            let gameState = {
-                difficulty: 'normal', // 'easy' | 'normal' | 'hard' (决定每题思考时间)
-                mode: '+',           // '+', '-', '*', '/', 'mix' (加减乘除)
-                questionIndex: 1,    // 1 到 75
-                score: 0,
-                combo: 0,
-                maxCombo: 0,
-                startTime: 0,
-                currentProblem: null,
-                timerActive: false,
-                timeLeft: 5,
-                timeTotal: 5,
-                timerReqId: null,
-                lastTimestamp: 0
-            };
-
-            // DOM 节点引用
-            const bgmToggleBtn = document.getElementById('bgmToggleBtn');
-            const sfxToggleBtn = document.getElementById('sfxToggleBtn');
-            const volumeSlider = document.getElementById('volumeSlider');
-            const volumePercent = document.getElementById('volumePercent');
-
-            const diffBadge = document.getElementById('diffBadge');
-            const stageBadge = document.getElementById('stageBadge');
-            const questCounter = document.getElementById('questCounter');
-            const scoreVal = document.getElementById('scoreVal');
-            const comboBadge = document.getElementById('comboBadge');
-            const timerRuleText = document.getElementById('timerRuleText');
-            const timerCountdownText = document.getElementById('timerCountdownText');
-            const progressBar = document.getElementById('progressBar');
-            const modeTitleTag = document.getElementById('modeTitleTag');
-
-            const numACard = document.getElementById('numACard');
-            const operatorCard = document.getElementById('operatorCard');
-            const numBCard = document.getElementById('numBCard');
-            const answerSlot = document.getElementById('answerSlot');
-            const boardTip = document.getElementById('boardTip');
-            const optionsGrid = document.getElementById('optionsGrid');
-            const optionBtns = Array.from(optionsGrid.querySelectorAll('.option-btn'));
-
-            const menuScreen = document.getElementById('menuScreen');
-            const diffTabs = document.getElementById('diffTabs');
-            const diffTabBtns = Array.from(diffTabs.querySelectorAll('.diff-tab'));
-            const currentDiffDesc = document.getElementById('currentDiffDesc');
-
-            const gameOverScreen = document.getElementById('gameOverScreen');
-            const victoryScreen = document.getElementById('victoryScreen');
-
-            const overTitle = document.getElementById('overTitle');
-            const overDesc = document.getElementById('overDesc');
-            const overScore = document.getElementById('overScore');
-            const overProgress = document.getElementById('overProgress');
-            const overDiff = document.getElementById('overDiff');
-            const overMaxCombo = document.getElementById('overMaxCombo');
-
-            const retryBtn = document.getElementById('retryBtn');
-            const changeModeBtn = document.getElementById('changeModeBtn');
-            const vicScore = document.getElementById('vicScore');
-            const vicDiff = document.getElementById('vicDiff');
-            const vicTime = document.getElementById('vicTime');
-            const vicRetryBtn = document.getElementById('vicRetryBtn');
-            const vicModeBtn = document.getElementById('vicModeBtn');
-
-            const confettiCanvas = document.getElementById('confettiCanvas');
-
-            // ==========================================
-            // 3. 题目生成与智能干扰项算法
-            // ==========================================
-            function getStageByQuestion(qIndex) {
-                if (qIndex <= 5) return 1;    // 1-5 题：个位数
-                if (qIndex <= 25) return 2;   // 6-25 题：两位数 (1~ 到 9~)
-                return 3;                     // 26-75 题：三位数 (1~~ 到 9~~)
-            }
-
-            // 两位数阶段的十位阶梯 (1~ 到 9~)
-            function getTensTier(qIndex) {
-                return Math.min(9, Math.floor((qIndex - 6) / 2) + 1);
-            }
-
-            // 三位数阶段的百位阶梯 (1~~ 到 9~~)
-            function getHundredsTier(qIndex) {
-                return Math.min(9, Math.floor((qIndex - 26) / 5) + 1);
-            }
-
-            function getRandomInt(min, max) {
-                return Math.floor(Math.random() * (max - min + 1)) + min;
-            }
-
-            function shuffleArray(arr) {
-                const copy = arr.slice();
-                for (let i = copy.length - 1; i > 0; i--) {
-                    const j = Math.floor(Math.random() * (i + 1));
-                    const temp = copy[i];
-                    copy[i] = copy[j];
-                    copy[j] = temp;
-                }
-                return copy;
-            }
-
-            // 生成一道符合当前关卡阶段与平滑阶梯规则的题目
-            function generateProblem(mode, qIndex) {
-                const stage = getStageByQuestion(qIndex);
-                let op = mode;
-                if (op === 'mix') {
-                    const ops = ['+', '-', '*', '/'];
-                    op = ops[Math.floor(Math.random() * ops.length)];
-                }
-
-                let a = 1, b = 1, answer = 2;
-
-                if (stage === 1) {
-                    // ==========================================
-                    // 阶段1 (1-5题，共5题)：个位数加减乘除 (1-9)
-                    // ==========================================
-                    if (op === '+') {
-                        a = getRandomInt(1, 9);
-                        b = getRandomInt(1, 9);
-                        answer = a + b;
-                    } else if (op === '-') {
-                        b = getRandomInt(1, 9);
-                        answer = getRandomInt(0, 9);
-                        a = b + answer;
-                    } else if (op === '*') {
-                        a = getRandomInt(1, 9);
-                        b = getRandomInt(1, 9);
-                        answer = a * b;
-                    } else if (op === '/') {
-                        b = getRandomInt(1, 9);
-                        answer = getRandomInt(1, 9);
-                        a = b * answer;
-                    }
-                } else if (stage === 2) {
-                    // ==========================================
-                    // 阶段2 (6-25题，共20题)：
-                    // 难度平滑递进：1~ 加减乘除 1~ 到 9~ 加减乘除 9~
-                    // ==========================================
-                    const T = getTensTier(qIndex); // 1 到 9
-
-                    if (op === '+') {
-                        // 1~ 加 1~ 到 9~ 加 9~
-                        a = T * 10 + getRandomInt(0, 9);
-                        b = T * 10 + getRandomInt(0, 9);
-                        answer = a + b;
-                    } else if (op === '-') {
-                        // 1~ 减 1~ 到 9~ 减 9~ (差值非负且不为0)
-                        const u1 = getRandomInt(1, 9);
-                        const u2 = getRandomInt(0, u1 - 1);
-                        a = T * 10 + u1;
-                        b = T * 10 + u2;
-                        answer = a - b;
-                    } else if (op === '*') {
-                        // 1~ 乘 1~ 到 9~ 乘 9~
-                        a = T * 10 + getRandomInt(0, 9);
-                        // 便于心算与尾数排除
-                        const friendlyDigits = [0, 1, 2, 5, getRandomInt(0, 9)];
-                        const u2 = friendlyDigits[Math.floor(Math.random() * friendlyDigits.length)];
-                        b = T * 10 + u2;
-                        answer = a * b;
-                    } else if (op === '/') {
-                        // 1~ 到 9~ 的整除：被除数在 [T*10, T*10 + 9] 范围
-                        const possibleDividends = [];
-                        for (let num = T * 10; num <= T * 10 + 9; num++) {
-                            const factors = [];
-                            for (let f = 2; f <= 19; f++) {
-                                if (num % f === 0 && num / f >= 2) {
-                                    factors.push(f);
-                                }
-                            }
-                            if (factors.length > 0) {
-                                possibleDividends.push({ num, factors });
-                            }
-                        }
-                        if (possibleDividends.length > 0) {
-                            const pick = possibleDividends[Math.floor(Math.random() * possibleDividends.length)];
-                            a = pick.num;
-                            b = pick.factors[Math.floor(Math.random() * pick.factors.length)];
-                            answer = a / b;
-                        } else {
-                            b = getRandomInt(2, 5);
-                            answer = getRandomInt(4, 9);
-                            a = b * answer;
-                        }
-                    }
-                } else {
-                    // ==========================================
-                    // 阶段3 (26-75题，共50题)：
-                    // 难度平滑递进：1~~ 加减乘除 1~~ 到 9~~ 加减乘除 9~~
-                    // ==========================================
-                    const H = getHundredsTier(qIndex); // 1 到 9
-
-                    if (op === '+') {
-                        // 1~~ 加 1~~ 到 9~~ 加 9~~
-                        a = H * 100 + getRandomInt(0, 99);
-                        b = H * 100 + getRandomInt(0, 99);
-                        answer = a + b;
-                    } else if (op === '-') {
-                        // 1~~ 减 1~~ 到 9~~ 减 9~~
-                        const u1 = getRandomInt(10, 99);
-                        const u2 = getRandomInt(0, u1 - 1);
-                        a = H * 100 + u1;
-                        b = H * 100 + u2;
-                        answer = a - b;
-                    } else if (op === '*') {
-                        // 1~~ 乘法 到 9~~ 乘法 (3秒内可通过尾数法速算)
-                        a = H * 100 + getRandomInt(0, 99);
-                        const multipliers = [2, 3, 4, 5, 6, 7, 8, 9, 10];
-                        b = multipliers[Math.floor(Math.random() * multipliers.length)];
-                        answer = a * b;
-                    } else if (op === '/') {
-                        // 被除数在 H*100 到 H*100 + 99，整除
-                        const possibleDividends = [];
-                        for (let num = H * 100; num <= H * 100 + 99; num++) {
-                            if (num % 2 === 0 || num % 3 === 0 || num % 5 === 0) {
-                                possibleDividends.push(num);
-                            }
-                        }
-                        const cand = possibleDividends[Math.floor(Math.random() * possibleDividends.length)];
-                        const factors = [];
-                        for (let f = 2; f <= 25; f++) {
-                            if (cand % f === 0) factors.push(f);
-                        }
-                        b = factors.length > 0 ? factors[Math.floor(Math.random() * factors.length)] : 2;
-                        a = cand;
-                        answer = a / b;
-                    }
-                }
-
-                // 生成 3 个高质量高拟真干扰项
-                const distractors = generateDistractors(answer, op, a, b);
-                const options = shuffleArray([answer, ...distractors]);
-
-                return {
-                    a,
-                    b,
-                    op,
-                    answer,
-                    options,
-                    stage
-                };
-            }
-
-            // 智能生成干扰项：包含邻近偏差、进位借位偏差、尾数相仿等
-            function generateDistractors(correct, op, a, b) {
-                const set = new Set();
-                set.add(correct);
-
-                // 强制添加一个同尾数干扰项（相差10、20等），确保用户不能只看尾数
-                const tailDiffs = [10, -10, 20, -20, 30, -30];
-                for (let diff of tailDiffs) {
-                    const candidate = correct + diff;
-                    if (candidate >= 0 && !set.has(candidate)) {
-                        set.add(candidate);
-                        break;
-                    }
-                }
-
-                const potentialDiffs = [1, -1, 2, -2, 10, -10, 5, -5, 3, -3, 20, -20];
-                
-                // 1. 尝试邻近值
-                for (let diff of potentialDiffs) {
-                    const candidate = correct + diff;
-                    if (candidate >= 0 && !set.has(candidate)) {
-                        set.add(candidate);
-                        if (set.size === 4) break;
-                    }
-                }
-
-                // 2. 如果是乘除法，增加可能因算错口诀出现的偏移
-                if (set.size < 4 && (op === '*' || op === '/')) {
-                    if (b > 1) {
-                        if (correct + b >= 0) set.add(correct + b);
-                        if (correct - b >= 0) set.add(correct - b);
-                    }
-                }
-
-                // 3. 补全兜底生成
-                let offset = 1;
-                while (set.size < 4) {
-                    const candA = Math.max(0, correct + offset);
-                    const candB = Math.max(0, correct - offset);
-                    if (!set.has(candA)) set.add(candA);
-                    if (set.size < 4 && !set.has(candB)) set.add(candB);
-                    offset++;
-                }
-
-                const result = Array.from(set).filter(v => v !== correct);
-                return result.slice(0, 3);
-            }
-
-            // ==========================================
-            // 4. 界面渲染与更新
-            // ==========================================
-            const OP_SYMBOLS = {
-                '+': '+',
-                '-': '−',
-                '*': '×',
-                '/': '÷'
-            };
-
-            const MODE_NAMES = {
-                '+': '加法大挑战',
-                '-': '减法大冲关',
-                '*': '乘法极速战',
-                '/': '除法神机营',
-                'mix': '四则混合全能王'
-            };
-
-            function updateHUD() {
-                const stage = getStageByQuestion(gameState.questionIndex);
-                const diffConf = DIFFICULTY_CONFIG[gameState.difficulty];
-
-                // 难度徽章 (简单10s / 普通5s / 高危3s)
-                diffBadge.className = `diff-badge ${diffConf.badgeClass}`;
-                diffBadge.textContent = diffConf.label;
-
-                // 关卡题目阶段徽章 (个位数 / 两位数 1~至9~ / 三位数 1~~至9~~)
-                if (stage === 1) {
-                    stageBadge.className = 'stage-badge stage-1';
-                    stageBadge.textContent = '🌱 个位数';
-                } else if (stage === 2) {
-                    const T = getTensTier(gameState.questionIndex);
-                    stageBadge.className = 'stage-badge stage-2';
-                    stageBadge.textContent = `⚡ 两位数 · ${T}~`;
-                } else {
-                    const H = getHundredsTier(gameState.questionIndex);
-                    stageBadge.className = 'stage-badge stage-3';
-                    stageBadge.textContent = `🔥 三位数 · ${H}~~`;
-                }
-
-                questCounter.textContent = `第 ${gameState.questionIndex} / ${TOTAL_QUESTIONS} 题`;
-                scoreVal.textContent = gameState.score;
-
-                if (gameState.combo >= 2) {
-                    comboBadge.textContent = `Combo x${gameState.combo}!`;
-                    comboBadge.classList.add('show');
-                } else {
-                    comboBadge.classList.remove('show');
-                }
-
-                modeTitleTag.textContent = MODE_NAMES[gameState.mode] || '数学大冒险';
-                timerRuleText.textContent = `思考限时: ${diffConf.time}秒`;
-            }
-
-            function displayProblem(problem) {
-                numACard.textContent = problem.a;
-                operatorCard.textContent = OP_SYMBOLS[problem.op] || problem.op;
-                numBCard.textContent = problem.b;
-
-                // 重置结果槽
-                answerSlot.textContent = '【 ? 】';
-                answerSlot.className = 'math-slot';
-                boardTip.textContent = '请从下方选择正确答案填充';
-
-                // 渲染 4 个选项
-                problem.options.forEach((optValue, idx) => {
-                    const btn = optionBtns[idx];
-                    btn.textContent = optValue;
-                    btn.className = 'option-btn';
-                    btn.disabled = false;
-                    btn.dataset.value = optValue;
-                });
-            }
-
-            // ==========================================
-            // 5. 倒计时与时间调度器 (由游戏难度决定每题思考时间)
-            // ==========================================
-            function startTimer() {
-                // 每题思考时间完全由游戏难度决定 (简单 10s, 普通 5s, 高危 3s)
-                const diffConf = DIFFICULTY_CONFIG[gameState.difficulty];
-                gameState.timeTotal = diffConf.time;
-                gameState.timeLeft = gameState.timeTotal;
-                gameState.timerActive = true;
-                gameState.lastTimestamp = performance.now();
-
-                // 背景音乐随关卡题目阶段演进 (个位数舒缓 -> 两位数有节奏 -> 三位数紧迫感)
-                const stage = getStageByQuestion(gameState.questionIndex);
-                sounds.updateBgmStage(STAGE_CONFIG[stage].bgmStage);
-
-                if (gameState.timerReqId) cancelAnimationFrame(gameState.timerReqId);
-                gameState.timerReqId = requestAnimationFrame(timerTick);
-            }
-
-            function stopTimer() {
-                gameState.timerActive = false;
-                if (gameState.timerReqId) {
-                    cancelAnimationFrame(gameState.timerReqId);
-                    gameState.timerReqId = null;
-                }
-            }
-
-            let lastAlertSecond = -1;
-
-            function timerTick(currentTimestamp) {
-                if (!gameState.timerActive) return;
-
-                const delta = (currentTimestamp - gameState.lastTimestamp) / 1000;
-                gameState.lastTimestamp = currentTimestamp;
-
-                gameState.timeLeft -= delta;
-
-                if (gameState.timeLeft <= 0) {
-                    gameState.timeLeft = 0;
-                    renderTimerUI();
-                    handleGameOver('timeout');
-                    return;
-                }
-
-                // 倒计时不足 1.5 秒时的急促警报音
-                const currentSec = Math.ceil(gameState.timeLeft);
-                if (gameState.timeLeft <= 1.5 && currentSec !== lastAlertSecond) {
-                    lastAlertSecond = currentSec;
-                    sounds.playTick();
-                }
-
-                renderTimerUI();
-                gameState.timerReqId = requestAnimationFrame(timerTick);
-            }
-
-            function renderTimerUI() {
-                const ratio = Math.max(0, Math.min(1, gameState.timeLeft / gameState.timeTotal));
-                progressBar.style.width = `${(ratio * 100).toFixed(1)}%`;
-
-                timerCountdownText.textContent = `${gameState.timeLeft.toFixed(1)}s`;
-
-                // 进度条颜色阈值
-                if (ratio > 0.45) {
-                    progressBar.className = 'progress-bar';
-                    timerCountdownText.className = 'timer-text';
-                } else if (ratio > 0.25) {
-                    progressBar.className = 'progress-bar warning';
-                    timerCountdownText.className = 'timer-text';
-                } else {
-                    progressBar.className = 'progress-bar danger';
-                    timerCountdownText.className = 'timer-text danger';
-                }
-            }
-
-            // ==========================================
-            // 6. 答题交互处理
-            // ==========================================
-            function handleOptionClick(selectedBtn) {
-                if (!gameState.timerActive) return;
-                stopTimer();
-
-                const chosenVal = Number(selectedBtn.dataset.value);
-                const correctVal = gameState.currentProblem.answer;
-
-                // 将所选数值填充至【】
-                answerSlot.textContent = chosenVal;
-                sounds.playPop();
-
-                // 禁用所有选项按钮
-                optionBtns.forEach(btn => btn.disabled = true);
-
-                if (chosenVal === correctVal) {
-                    // --- 答对 ---
-                    answerSlot.classList.add('filled');
-                    selectedBtn.classList.add('btn-correct');
-                    sounds.playCorrect();
-
-                    // 连击与计分逻辑
-                    gameState.combo++;
-                    if (gameState.combo > gameState.maxCombo) {
-                        gameState.maxCombo = gameState.combo;
-                    }
-
-                    // 得分 = (基础分 100 * 题目阶段 + 剩余时间奖励 + 连击奖励) * 游戏难度倍率
-                    const stage = getStageByQuestion(gameState.questionIndex);
-                    const diffConf = DIFFICULTY_CONFIG[gameState.difficulty];
-                    const timeBonus = Math.round((gameState.timeLeft / gameState.timeTotal) * 80);
-                    const comboBonus = (gameState.combo - 1) * 20;
-                    const baseGain = 100 * stage + timeBonus + comboBonus;
-                    const gainedScore = Math.round(baseGain * diffConf.scoreMult);
-                    gameState.score += gainedScore;
-
-                    updateHUD();
-
-                    // 判断是否全部通关 (75 题)
-                    if (gameState.questionIndex >= TOTAL_QUESTIONS) {
-                        setTimeout(() => {
-                            handleVictory();
-                        }, 500);
-                    } else {
-                        // 进入下一题
-                        setTimeout(() => {
-                            gameState.questionIndex++;
-                            loadNextQuestion();
-                        }, 400);
-                    }
-                } else {
-                    // --- 答错 ---
-                    answerSlot.classList.add('wrong');
-                    selectedBtn.classList.add('btn-wrong');
-                    sounds.playWrong();
-
-                    // 高亮正确项
-                    optionBtns.forEach(btn => {
-                        if (Number(btn.dataset.value) === correctVal) {
-                            btn.classList.add('btn-correct');
-                        }
-                    });
-
-                    setTimeout(() => {
-                        handleGameOver('wrong', chosenVal, correctVal);
-                    }, 650);
-                }
-            }
-
-            function loadNextQuestion() {
-                updateHUD();
-                gameState.currentProblem = generateProblem(gameState.mode, gameState.questionIndex);
-                displayProblem(gameState.currentProblem);
-                startTimer();
-            }
-
-            // ==========================================
-            // 7. 游戏结束与通关结算
-            // ==========================================
-            function handleGameOver(reason, chosenVal, correctVal) {
-                stopTimer();
-                sounds.stopBgm();
-
-                // 更新历史最高分
-                const best = Math.max(gameState.score, Number(localStorage.getItem(BEST_KEY)) || 0);
-                localStorage.setItem(BEST_KEY, best.toString());
-
-                const diffConf = DIFFICULTY_CONFIG[gameState.difficulty];
-
-                if (reason === 'timeout') {
-                    sounds.playWrong();
-                    overTitle.textContent = '时间用完啦！';
-                    overDesc.textContent = `第 ${gameState.questionIndex} 题思考超时（限时${diffConf.time}秒）！正确答案是 ${gameState.currentProblem.answer}`;
-                } else {
-                    overTitle.textContent = '计算失误啦！';
-                    const p = gameState.currentProblem;
-                    overDesc.textContent = `${p.a} ${OP_SYMBOLS[p.op]} ${p.b} = ${p.answer}，你选择了 ${chosenVal}`;
-                }
-
-                overScore.textContent = gameState.score;
-                overProgress.textContent = `${gameState.questionIndex - 1} / ${TOTAL_QUESTIONS}`;
-                overDiff.textContent = `${diffConf.name} (${diffConf.time}s)`;
-                overMaxCombo.textContent = gameState.maxCombo;
-
-                gameOverScreen.hidden = false;
-            }
-
-            function handleVictory() {
-                stopTimer();
-                sounds.stopBgm();
-                sounds.playVictory();
-
-                const best = Math.max(gameState.score, Number(localStorage.getItem(BEST_KEY)) || 0);
-                localStorage.setItem(BEST_KEY, best.toString());
-
-                const diffConf = DIFFICULTY_CONFIG[gameState.difficulty];
-                const totalSeconds = Math.round((performance.now() - gameState.startTime) / 1000);
-
-                vicScore.textContent = gameState.score;
-                vicDiff.textContent = `${diffConf.name} (${diffConf.time}s)`;
-                vicTime.textContent = `${totalSeconds}s`;
-
-                victoryScreen.hidden = false;
-                startConfetti();
-            }
-
-            // ==========================================
-            // 8. 游戏流程控制 (启动、重启、模式选择)
-            // ==========================================
-            function setDifficulty(diff) {
-                if (DIFFICULTY_CONFIG[diff]) {
-                    gameState.difficulty = diff;
-                    diffTabBtns.forEach(btn => {
-                        btn.classList.toggle('active', btn.dataset.diff === diff);
-                    });
-                    currentDiffDesc.textContent = DIFFICULTY_CONFIG[diff].desc;
-                }
-            }
-
-            function startGame(mode) {
-                // 确保用户点击时恢复音频上下文
-                sounds.initCtx();
-
-                gameState.mode = mode;
-                gameState.questionIndex = 1;
-                gameState.score = 0;
-                gameState.combo = 0;
-                gameState.maxCombo = 0;
-                gameState.startTime = performance.now();
-
-                menuScreen.hidden = true;
-                gameOverScreen.hidden = true;
-                victoryScreen.hidden = true;
-                stopConfetti();
-
-                sounds.startBgm(1);
-                loadNextQuestion();
-            }
-
-            function returnToMenu() {
-                stopTimer();
-                sounds.stopBgm();
-                stopConfetti();
-
-                gameOverScreen.hidden = true;
-                victoryScreen.hidden = true;
-                menuScreen.hidden = false;
-            }
-
-            // ==========================================
-            // 9. 完美通关礼花粒子特效 (Canvas Confetti)
-            // ==========================================
-            let confettiAnimationId = null;
-            let confettiParticles = [];
-
-            function resizeConfettiCanvas() {
-                confettiCanvas.width = window.innerWidth;
-                confettiCanvas.height = window.innerHeight;
-            }
-
-            function startConfetti() {
-                resizeConfettiCanvas();
-                const colors = ['#f43f5e', '#ec4899', '#a855f7', '#3b82f6', '#10b981', '#fbbf24', '#f97316'];
-                confettiParticles = [];
-                for (let i = 0; i < 90; i++) {
-                    confettiParticles.push({
-                        x: Math.random() * confettiCanvas.width,
-                        y: Math.random() * -confettiCanvas.height * 0.5,
-                        w: Math.random() * 9 + 5,
-                        h: Math.random() * 6 + 4,
-                        color: colors[Math.floor(Math.random() * colors.length)],
-                        vx: (Math.random() - 0.5) * 4,
-                        vy: Math.random() * 3 + 2,
-                        rotation: Math.random() * 360,
-                        rotSpeed: (Math.random() - 0.5) * 8
-                    });
-                }
-
-                const ctx = confettiCanvas.getContext('2d');
-
-                function renderParticles() {
-                    ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
-                    confettiParticles.forEach(p => {
-                        p.x += p.vx;
-                        p.y += p.vy;
-                        p.rotation += p.rotSpeed;
-
-                        if (p.y > confettiCanvas.height) {
-                            p.y = -10;
-                            p.x = Math.random() * confettiCanvas.width;
-                        }
-
-                        ctx.save();
-                        ctx.translate(p.x, p.y);
-                        ctx.rotate((p.rotation * Math.PI) / 180);
-                        ctx.fillStyle = p.color;
-                        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-                        ctx.restore();
-                    });
-
-                    confettiAnimationId = requestAnimationFrame(renderParticles);
-                }
-
-                if (confettiAnimationId) cancelAnimationFrame(confettiAnimationId);
-                renderParticles();
-            }
-
-            function stopConfetti() {
-                if (confettiAnimationId) {
-                    cancelAnimationFrame(confettiAnimationId);
-                    confettiAnimationId = null;
-                }
-                const ctx = confettiCanvas.getContext('2d');
-                if (ctx) ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
-            }
-
-            // ==========================================
-            // 10. 事件绑定与初始化
-            // ==========================================
-            window.addEventListener('resize', resizeConfettiCanvas);
-
-            // 音频开关按钮与滑轨事件
-            function updateAudioUI() {
-                bgmToggleBtn.classList.toggle('muted', !sounds.bgmEnabled);
-                sfxToggleBtn.classList.toggle('muted', !sounds.sfxEnabled);
-
-                const volPercentVal = Math.round(sounds.volume * 100);
-                volumeSlider.value = volPercentVal;
-                volumePercent.textContent = `${volPercentVal}%`;
-            }
-
-            bgmToggleBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                sounds.playClick();
-                sounds.toggleBgm();
-                updateAudioUI();
-            });
-
-            sfxToggleBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                sounds.playClick();
-                sounds.toggleSfx();
-                updateAudioUI();
-            });
-
-            // 音量滑轨拖动事件
-            volumeSlider.addEventListener('input', (e) => {
-                const val = Number(e.target.value);
-                volumePercent.textContent = `${val}%`;
-                sounds.setVolume(val / 100);
-                // 如果拖动大于0且曾被静音，恢复图标状态
-                if (val > 0 && (!sounds.bgmEnabled || !sounds.sfxEnabled)) {
-                    if (!sounds.bgmEnabled) sounds.toggleBgm();
-                    if (!sounds.sfxEnabled) sounds.toggleSfx();
-                }
-                updateAudioUI();
-            });
-
-            // 难度切换按钮事件
-            diffTabBtns.forEach(btn => {
-                btn.addEventListener('click', () => {
-                    sounds.playClick();
-                    setDifficulty(btn.dataset.diff);
-                });
-            });
-
-            // 选项按钮点击
-            optionBtns.forEach(btn => {
-                btn.addEventListener('click', () => {
-                    handleOptionClick(btn);
-                });
-            });
-
-            // 模式选择按钮点击
-            const modeBtns = document.querySelectorAll('.mode-btn');
-            modeBtns.forEach(btn => {
-                btn.addEventListener('click', () => {
-                    sounds.playClick();
-                    const mode = btn.dataset.mode;
-                    startGame(mode);
-                });
-            });
-
-            // 弹窗按钮
-            retryBtn.addEventListener('click', () => {
-                sounds.playClick();
-                startGame(gameState.mode);
-            });
-
-            changeModeBtn.addEventListener('click', () => {
-                sounds.playClick();
-                returnToMenu();
-            });
-
-            vicRetryBtn.addEventListener('click', () => {
-                sounds.playClick();
-                startGame(gameState.mode);
-            });
-
-            vicModeBtn.addEventListener('click', () => {
-                sounds.playClick();
-                returnToMenu();
-            });
-
-            // 全局触摸激活音频上下文（解决移动端 Autoplay 限制）
-            const unlockAudio = () => {
-                sounds.initCtx();
-                window.removeEventListener('click', unlockAudio);
-                window.removeEventListener('touchstart', unlockAudio);
-            };
-            window.addEventListener('click', unlockAudio, { passive: true });
-            window.addEventListener('touchstart', unlockAudio, { passive: true });
-
-            // 初始化 UI
-            setDifficulty('normal');
-            updateAudioUI();
-        })();
-    </script>
+  </div>
+
+<script>
+(() => {
+  const TOTAL_LEVELS = 75;
+  const BEST_KEY = 'webgames_math_best_v2';
+  let bestMap = {};
+  try { bestMap = JSON.parse(localStorage.getItem(BEST_KEY)) || {}; } catch {}
+
+  let opMode = 'add';
+  let timeLimit = 5;
+  let maxLives = 3;
+
+  let level = 1;
+  let lives = 3;
+  let score = 0;
+  let streak = 0;
+  let maxStreak = 0;
+  let currentQ = null;
+  let inputStr = '';
+  let qStart = 0;
+  let rafId = null;
+  let playing = false;
+  let lastWrong = null;
+
+  // === 纯前端 Web Audio 多声部自适应 BGM 与音效 ===
+  let audioCtx = null;
+  let masterGain = null;
+  let volume = 0.3;
+  let bgmOn = true;
+  let bgmTimer = null;
+  let bgmStep = 0;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = volume;
+      masterGain.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function playNote(freq, dur, type = 'triangle', vol = 0.25, delay = 0) {
+    if (volume <= 0.001) return;
+    ensureAudio();
+    const t = audioCtx.currentTime + delay;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g); g.connect(masterGain);
+    osc.start(t); osc.stop(t + dur + 0.02);
+  }
+
+  const BGM_MELODY = [523.25, 659.25, 783.99, 659.25, 587.33, 739.99, 880.0, 739.99, 523.25, 659.25, 783.99, 1046.5, 880.0, 783.99, 659.25, 587.33];
+  const BGM_BASS   = [130.81, 130.81, 146.83, 146.83, 164.81, 164.81, 146.83, 196.00];
+
+  function startBGM() {
+    stopBGM();
+    if (!bgmOn) return;
+    const intervalMs = timeLimit === 3 ? 210 : (timeLimit === 5 ? 260 : 320);
+    bgmTimer = setInterval(() => {
+      if (!playing || !bgmOn || volume <= 0.001) return;
+      const m = BGM_MELODY[bgmStep % BGM_MELODY.length];
+      playNote(m, 0.18, 'sine', 0.14);
+      if (bgmStep % 2 === 0) {
+        const b = BGM_BASS[(bgmStep / 2) % BGM_BASS.length];
+        playNote(b, 0.34, 'triangle', 0.18);
+      }
+      bgmStep++;
+    }, intervalMs);
+  }
+  function stopBGM() {
+    if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+  }
+
+  // === 75 关平滑递进出题引擎 ===
+  function randInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+
+  function generateQuestion(lvl) {
+    let op = opMode;
+    if (op === 'mix') {
+      const ops = ['add', 'sub', 'mul', 'div'];
+      op = ops[Math.floor(Math.random() * ops.length)];
+    }
+
+    // 阶梯区间：1-5 个位; 6-25 两位(10~99随关递增); 26-75 三位(100~999随关递增)
+    let minVal, maxVal, tierName;
+    if (lvl <= 5) {
+      minVal = 1; maxVal = 9;
+      tierName = '🥉 青铜阶段 · 个位数';
+    } else if (lvl <= 25) {
+      const step = Math.floor((lvl - 6) / 2); // 0..9
+      minVal = 10 + step * 8;
+      maxVal = Math.min(99, 19 + step * 9);
+      tierName = '🥈 白银阶段 · 两位数阶梯';
+    } else {
+      const step = Math.floor((lvl - 26) / 5); // 0..9
+      minVal = 100 + step * 85;
+      maxVal = Math.min(999, 199 + step * 90);
+      tierName = '🥇 黄金阶段 · 三位数冲刺';
+    }
+
+    let a, b, ans, text;
+    if (op === 'add') {
+      a = randInt(minVal, maxVal);
+      b = randInt(lvl <= 5 ? 1 : Math.max(2, Math.floor(minVal * 0.4)), maxVal);
+      ans = a + b;
+      text = `${a} + ${b} = ?`;
+    } else if (op === 'sub') {
+      a = randInt(minVal, maxVal);
+      b = randInt(1, a);
+      ans = a - b;
+      text = `${a} − ${b} = ?`;
+    } else if (op === 'mul') {
+      if (lvl <= 5) { a = randInt(2, 9); b = randInt(2, 9); }
+      else if (lvl <= 25) { a = randInt(10, Math.min(99, maxVal)); b = randInt(2, 9); }
+      else { a = randInt(12, Math.min(99, Math.floor(maxVal / 5))); b = randInt(3, 19); }
+      ans = a * b;
+      text = `${a} × ${b} = ?`;
+    } else {
+      // 整除
+      if (lvl <= 5) { b = randInt(2, 9); ans = randInt(1, 9); }
+      else if (lvl <= 25) { b = randInt(2, 9); ans = randInt(4, Math.min(25, Math.floor(maxVal / 2))); }
+      else { b = randInt(3, 15); ans = randInt(10, Math.min(99, Math.floor(maxVal / 4))); }
+      a = b * ans;
+      text = `${a} ÷ ${b} = ?`;
+    }
+    return { text, ans, tierName };
+  }
+
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  function comboKey() { return `${opMode}_${timeLimit}`; }
+  function updateHomeBest() {
+    const rec = bestMap[comboKey()];
+    document.getElementById('homeBest').textContent = rec ? `第 ${rec.lvl} 关 · ${rec.score} 分` : '第 0 关 · 0 分';
+  }
+
+  function startGame() {
+    ensureAudio();
+    level = 1;
+    lives = maxLives;
+    score = 0;
+    streak = 0;
+    maxStreak = 0;
+    lastWrong = null;
+    playing = true;
+    showScreen('playScreen');
+    startBGM();
+    nextQuestion();
+  }
+
+  function nextQuestion() {
+    currentQ = generateQuestion(level);
+    inputStr = '';
+    qStart = performance.now();
+
+    document.getElementById('stagePill').textContent = `第 ${level}/${TOTAL_LEVELS} 关`;
+    document.getElementById('livesPill').textContent = '❤️'.repeat(lives);
+    document.getElementById('scorePill').textContent = `${score} 分`;
+    document.getElementById('progFill').style.width = `${((level - 1) / TOTAL_LEVELS) * 100}%`;
+    document.getElementById('tierLabel').textContent = currentQ.tierName;
+    document.getElementById('questionText').textContent = currentQ.text;
+    document.getElementById('answerBox').textContent = '_';
+    document.getElementById('comboTag').textContent = streak >= 2 ? `🔥 ${streak} 连击` : '';
+
+    cancelAnimationFrame(rafId);
+    tickTimer();
+  }
+
+  function tickTimer() {
+    if (!playing) return;
+    const elapsedSec = (performance.now() - qStart) / 1000;
+    const left = Math.max(0, timeLimit - elapsedSec);
+    const pct = (left / timeLimit) * 100;
+    document.getElementById('timeLeftText').textContent = `${left.toFixed(1)}s`;
+    const bar = document.getElementById('timerFill');
+    bar.style.width = `${pct}%`;
+    bar.classList.toggle('danger', pct < 30);
+
+    if (left <= 0) {
+      handleWrong('时间到！');
+      return;
+    }
+    rafId = requestAnimationFrame(tickTimer);
+  }
+
+  function submitAnswer() {
+    if (!playing || !inputStr) return;
+    const val = Number(inputStr);
+    if (val === currentQ.ans) {
+      cancelAnimationFrame(rafId);
+      streak++;
+      if (streak > maxStreak) maxStreak = streak;
+      const speedBonus = Math.round(((timeLimit - (performance.now() - qStart) / 1000) / timeLimit) * 20);
+      score += 10 + Math.max(0, speedBonus) + Math.min(30, streak * 2);
+      playNote(587.33, 0.08, 'triangle', 0.25);
+      playNote(880.0, 0.14, 'sine', 0.25, 0.06);
+
+      const cb = document.getElementById('chalkboard');
+      cb.classList.add('flash');
+      setTimeout(() => cb.classList.remove('flash'), 220);
+
+      if (level >= TOTAL_LEVELS) {
+        finishGame(true);
+      } else {
+        level++;
+        nextQuestion();
+      }
+    } else {
+      handleWrong(`你的答案：${inputStr}`);
+    }
+  }
+
+  function handleWrong(reason) {
+    cancelAnimationFrame(rafId);
+    streak = 0;
+    lives--;
+    lastWrong = { q: currentQ.text, ans: currentQ.ans, reason };
+    playNote(220, 0.18, 'sawtooth', 0.22);
+    playNote(165, 0.25, 'sawtooth', 0.2, 0.12);
+
+    const cb = document.getElementById('chalkboard');
+    cb.classList.add('shake');
+    setTimeout(() => cb.classList.remove('shake'), 320);
+
+    if (lives <= 0) {
+      finishGame(false);
+    } else {
+      nextQuestion();
+    }
+  }
+
+  function finishGame(perfect) {
+    playing = false;
+    stopBGM();
+    cancelAnimationFrame(rafId);
+
+    const cleared = perfect ? TOTAL_LEVELS : level - 1;
+    const prev = bestMap[comboKey()];
+    if (!prev || cleared > prev.lvl || (cleared === prev.lvl && score > prev.score)) {
+      bestMap[comboKey()] = { lvl: cleared, score };
+      localStorage.setItem(BEST_KEY, JSON.stringify(bestMap));
+    }
+    updateHomeBest();
+
+    document.getElementById('resEmoji').textContent = perfect ? '👑' : (cleared >= 25 ? '🌟' : '💪');
+    document.getElementById('resTitle').textContent = perfect ? '🎊 75关完美通关！' : '冒险暂告一段落';
+    document.getElementById('resSub').textContent = perfect ? '你是真正的心算大师，全服敬仰！' : `成功闯过 ${cleared} 关，继续加油！`;
+    document.getElementById('resLvl').textContent = `${cleared}/${TOTAL_LEVELS}`;
+    document.getElementById('resScore').textContent = score;
+    document.getElementById('resStreak').textContent = maxStreak;
+
+    const rc = document.getElementById('reviewCard');
+    if (!perfect && lastWrong) {
+      rc.style.display = 'block';
+      rc.innerHTML = `<strong>📝 错题回顾</strong><br>题目：<b>${lastWrong.q}</b><br>${lastWrong.reason} · 正确答案：<b style="color:#34d399">${lastWrong.ans}</b>`;
+    } else {
+      rc.style.display = 'none';
+    }
+
+    showScreen('resultScreen');
+    if (perfect) {
+      [523, 659, 784, 1046, 1318].forEach((f, i) => playNote(f, 0.35, 'triangle', 0.25, i * 0.1));
+      launchConfetti();
+    }
+  }
+
+  function launchConfetti() {
+    const c = document.getElementById('confettiCanvas');
+    const cx = c.getContext('2d');
+    c.width = window.innerWidth; c.height = window.innerHeight;
+    const items = Array.from({ length: 130 }, () => ({
+      x: Math.random() * c.width, y: -20 - Math.random() * 260,
+      vx: (Math.random() - 0.5) * 4, vy: 2.5 + Math.random() * 5,
+      size: 6 + Math.random() * 6, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.2,
+      color: ['#fbbf24','#34d399','#38bdf8','#f472b6','#a78bfa'][Math.floor(Math.random()*5)]
+    }));
+    let frames = 0;
+    (function anim() {
+      cx.clearRect(0, 0, c.width, c.height);
+      items.forEach(p => {
+        p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+        cx.save(); cx.translate(p.x, p.y); cx.rotate(p.rot);
+        cx.fillStyle = p.color; cx.fillRect(-p.size/2, -p.size/2, p.size, p.size * 0.6);
+        cx.restore();
+      });
+      if (++frames < 180) requestAnimationFrame(anim);
+      else cx.clearRect(0, 0, c.width, c.height);
+    })();
+  }
+
+  function pressKey(k) {
+    if (!playing) return;
+    if (k === 'del') {
+      inputStr = inputStr.slice(0, -1);
+      playNote(260, 0.04, 'sine', 0.12);
+    } else if (k === 'ok') {
+      submitAnswer();
+      return;
+    } else if (inputStr.length < 6) {
+      inputStr += k;
+      playNote(440, 0.04, 'sine', 0.12);
+      // 自动判定：若位数已等于正确答案位数且数值完全匹配，立刻判对以提升极速爽感！
+      if (Number(inputStr) === currentQ.ans && inputStr.length === String(currentQ.ans).length) {
+        document.getElementById('answerBox').textContent = inputStr;
+        setTimeout(submitAnswer, 55);
+        return;
+      }
+    }
+    document.getElementById('answerBox').textContent = inputStr || '_';
+  }
+
+  // 事件绑定
+  document.querySelectorAll('.key').forEach(btn => {
+    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); pressKey(btn.dataset.k); });
+  });
+  window.addEventListener('keydown', (e) => {
+    if (!playing) return;
+    if (e.key >= '0' && e.key <= '9') pressKey(e.key);
+    else if (e.key === 'Backspace') pressKey('del');
+    else if (e.key === 'Enter') pressKey('ok');
+  });
+
+  document.querySelectorAll('#opGrid .chip').forEach(c => {
+    c.onclick = () => {
+      document.querySelectorAll('#opGrid .chip').forEach(x => x.classList.remove('active'));
+      c.classList.add('active');
+      opMode = c.dataset.op;
+      updateHomeBest();
+    };
+  });
+  document.querySelectorAll('#diffGrid .diff-card').forEach(c => {
+    c.onclick = () => {
+      document.querySelectorAll('#diffGrid .diff-card').forEach(x => x.classList.remove('active'));
+      c.classList.add('active');
+      timeLimit = Number(c.dataset.sec);
+      updateHomeBest();
+    };
+  });
+  document.querySelectorAll('#lifeGrid .diff-card').forEach(c => {
+    c.onclick = () => {
+      document.querySelectorAll('#lifeGrid .diff-card').forEach(x => x.classList.remove('active'));
+      c.classList.add('active');
+      maxLives = Number(c.dataset.lives);
+    };
+  });
+
+  document.getElementById('volSlider').addEventListener('input', (e) => {
+    const v = Number(e.target.value);
+    volume = v / 100;
+    document.getElementById('volText').textContent = `${v}%`;
+    if (masterGain) masterGain.gain.value = volume;
+  });
+  document.getElementById('bgmBtn').onclick = (e) => {
+    bgmOn = !bgmOn;
+    e.currentTarget.textContent = bgmOn ? '🎵' : '🔇';
+    if (!bgmOn) stopBGM();
+    else if (playing) startBGM();
+  };
+
+  document.getElementById('startBtn').onclick = startGame;
+  document.getElementById('retryBtn').onclick = startGame;
+  document.getElementById('backHomeBtn').onclick = () => showScreen('homeScreen');
+
+  updateHomeBest();
+})();
+</script>
 </body>
 </html>

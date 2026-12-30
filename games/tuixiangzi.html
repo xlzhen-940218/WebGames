@@ -1,798 +1,921 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>精美推箱子 - 网页版</title>
-    <style>
-        :root {
-            --bg-color: #f0f2f5;
-            --board-bg: #e0e5ec;
-            --wall-color: #5e6c7c;
-            --floor-color: #ffffff;
-            --target-color: #ff7675;
-            --box-color: #fdcb6e;
-            --box-on-target: #00b894;
-            --player-color: #0984e3;
-            --text-color: #2d3436;
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>推箱子 · 古堡工坊</title>
+<style>
+  :root {
+    --bg: radial-gradient(circle at 30% 10%, #2a2433 0%, #17141f 60%, #0e0c14 100%);
+    --panel: rgba(34, 30, 44, 0.85);
+    --border: rgba(255, 215, 140, 0.2);
+    --gold: #f6c453;
+    --emerald: #34d399;
+    --text: #f8fafc;
+    --muted: #a1a1aa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+    overflow-x: hidden;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 12px 12px 24px;
+  }
 
-        * { box-sizing: border-box; touch-action: manipulation; }
-        
-        body {
-            margin: 0;
-            padding: 0;
-            background-color: var(--bg-color);
-            color: var(--text-color);
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-            overflow: hidden;
-        }
+  .app {
+    width: 100%;
+    max-width: 720px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
 
-        header {
-            text-align: center;
-            margin-bottom: 10px;
-        }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .home-btn {
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--gold);
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 700;
+    transition: all 0.2s;
+  }
+  .home-btn:hover { background: rgba(246, 196, 83, 0.14); }
 
-        h1 { margin: 0; font-size: 1.5rem; letter-spacing: 2px; }
-        .status { font-size: 0.9rem; margin-top: 5px; color: #636e72; }
+  .title-center { text-align: center; }
+  .title-center h1 {
+    font-size: clamp(18px, 3vw, 24px);
+    font-weight: 900;
+    letter-spacing: 3px;
+    background: linear-gradient(135deg, #fef08a, #f59e0b);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .title-center span { font-size: 11px; color: var(--muted); }
 
-        /* 游戏区域 */
-        #game-container {
-            position: relative;
-            background: #fff;
-            padding: 10px;
-            border-radius: 12px;
-            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
-        }
+  .top-right { display: flex; gap: 6px; }
+  .icon-btn {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--gold);
+    font-size: 16px;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: all 0.2s;
+  }
+  .icon-btn:hover { background: rgba(246, 196, 83, 0.16); transform: scale(1.06); }
 
-        #game-board {
-            display: grid;
-            background-color: var(--board-bg);
-            border-radius: 8px;
-            overflow: hidden;
-        }
+  /* HUD 栏 */
+  .hud {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .hud-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 10px;
+    text-align: center;
+  }
+  .hud-lbl { font-size: 11px; color: var(--muted); }
+  .hud-val { font-size: 18px; font-weight: 800; color: var(--gold); margin-top: 2px; font-variant-numeric: tabular-nums; }
 
-        .cell {
-            width: 40px;
-            height: 40px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 24px;
-            transition: all 0.1s ease;
-        }
+  /* 画布舞台 */
+  .stage-wrap {
+    position: relative;
+    width: 100%;
+    background: #14111c;
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    box-shadow: 0 20px 50px rgba(0,0,0,0.55), inset 0 0 30px rgba(0,0,0,0.5);
+    padding: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 360px;
+    touch-action: none;
+  }
+  #gameCanvas {
+    display: block;
+    max-width: 100%;
+    border-radius: 10px;
+  }
 
-        /* 响应式格子大小 */
-        @media (max-width: 500px) {
-            .cell { width: 9vmin; height: 9vmin; font-size: 5vmin; }
-        }
+  /* 工具栏 */
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+  }
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    padding: 9px 14px;
+    border-radius: 11px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .btn:hover:not(:disabled) { background: rgba(246, 196, 83, 0.16); border-color: var(--gold); transform: translateY(-1px); }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .btn-gold { background: linear-gradient(135deg, #fde047, #f59e0b); color: #1f1305; border: none; }
 
-        /* 元素样式 */
-        .wall { background-color: var(--wall-color); box-shadow: inset 0 0 10px rgba(0,0,0,0.2); }
-        .floor { background-color: var(--floor-color); }
-        .target { position: relative; }
-        .target::after {
-            content: '';
-            position: absolute;
-            width: 30%;
-            height: 30%;
-            background-color: var(--target-color);
-            border-radius: 50%;
-        }
-        
-        .box {
-            background-color: var(--box-color);
-            border-radius: 4px;
-            border: 2px solid #dfa536;
-            width: 80%;
-            height: 80%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 10;
-        }
-        
-        .box.ok {
-            background-color: var(--box-on-target);
-            border-color: #008f72;
-        }
+  /* 移动端虚拟方向键 */
+  .dpad-wrap {
+    display: flex;
+    justify-content: center;
+    margin-top: 2px;
+  }
+  .dpad {
+    display: grid;
+    grid-template-areas:
+      ". up ."
+      "left down right";
+    gap: 8px;
+  }
+  .dpad-btn {
+    width: 56px; height: 50px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: linear-gradient(180deg, rgba(255,255,255,0.1), rgba(255,255,255,0.03));
+    color: var(--gold);
+    font-size: 20px;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+    transition: transform 0.1s;
+  }
+  .dpad-btn:active { transform: scale(0.92); background: rgba(246,196,83,0.22); }
 
-        .player {
-            width: 80%;
-            height: 80%;
-            background-color: var(--player-color);
-            border-radius: 50%;
-            border: 2px solid #065fa3;
-            z-index: 20;
-            position: relative;
-        }
-        /* 给玩家加个简单的笑脸 */
-        .player::before, .player::after {
-            content: ''; position: absolute; top: 30%; width: 15%; height: 15%; background: white; border-radius: 50%;
-        }
-        .player::before { left: 25%; } .player::after { right: 25%; }
+  /* 弹窗（过关 / 选关） */
+  .modal-bg {
+    position: fixed;
+    inset: 0;
+    background: rgba(8, 6, 14, 0.78);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 40;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s;
+    padding: 16px;
+  }
+  .modal-bg.show { opacity: 1; pointer-events: auto; }
+  .modal {
+    width: min(94vw, 460px);
+    max-height: 82vh;
+    overflow-y: auto;
+    background: linear-gradient(180deg, #272136, #181422);
+    border: 1px solid var(--gold);
+    border-radius: 20px;
+    padding: 22px;
+    text-align: center;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.7);
+  }
+  .modal h2 { font-size: 24px; color: var(--gold); margin-bottom: 8px; }
+  .modal p { font-size: 14px; color: var(--muted); margin-bottom: 16px; line-height: 1.6; }
 
-        /* 控制区域 */
-        #controls {
-            margin-top: 20px;
-            display: grid;
-            grid-template-areas: 
-                ". up ."
-                "left down right";
-            gap: 10px;
-        }
+  .level-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    margin: 14px 0 18px;
+  }
+  .lvl-item {
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,0.05);
+    border-radius: 12px;
+    padding: 10px 4px;
+    cursor: pointer;
+    color: var(--text);
+    transition: all 0.2s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+  .lvl-item:hover { border-color: var(--gold); transform: translateY(-2px); }
+  .lvl-item.cleared { border-color: var(--emerald); background: rgba(52, 211, 153, 0.14); }
+  .lvl-item.current { border-color: var(--gold); box-shadow: 0 0 12px rgba(246,196,83,0.4); }
+  .lvl-num { font-size: 16px; font-weight: 800; }
+  .lvl-best { font-size: 10px; color: var(--muted); }
 
-        .btn {
-            width: 60px;
-            height: 60px;
-            background: white;
-            border: none;
-            border-radius: 50%;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
-            font-size: 24px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: transform 0.1s, background 0.2s;
-            user-select: none;
-            -webkit-tap-highlight-color: transparent;
-        }
-
-        .btn:active { transform: scale(0.9); background: #f1f1f1; }
-        
-        #btn-up { grid-area: up; }
-        #btn-down { grid-area: down; }
-        #btn-left { grid-area: left; }
-        #btn-right { grid-area: right; }
-
-        .action-btns {
-            margin-top: 15px;
-            display: flex;
-            gap: 20px;
-        }
-
-        .text-btn {
-            padding: 8px 16px;
-            border-radius: 20px;
-            border: 1px solid #ccc;
-            background: white;
-            font-size: 14px;
-            cursor: pointer;
-        }
-
-        /* 胜利弹窗 */
-        #win-modal {
-            position: fixed;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(0,0,0,0.5);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 100;
-            visibility: hidden;
-            opacity: 0;
-            transition: opacity 0.3s;
-        }
-        #win-modal.show { visibility: visible; opacity: 1; }
-        .modal-content {
-            background: white;
-            padding: 30px;
-            border-radius: 15px;
-            text-align: center;
-            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-        }
-        @keyframes popIn { from { transform: scale(0.8); } to { transform: scale(1); } }
-        .modal-content h2 { color: var(--box-on-target); margin-top: 0; }
-        .next-btn {
-            background: var(--player-color);
-            color: white;
-            border: none;
-            padding: 10px 20px;
-            border-radius: 5px;
-            font-size: 1rem;
-            margin-top: 15px;
-            cursor: pointer;
-        }
-
-    </style>
+  .hint-foot { text-align: center; font-size: 12px; color: var(--muted); }
+</style>
 </head>
 <body>
-
-    <header>
-        <h1>推箱子 SOKOBAN</h1>
-        <div class="status">第 <span id="level-num">1</span> 关 | 步数: <span id="step-count">0</span></div>
-    </header>
-
-    <div id="game-container">
-        <div id="game-board"></div>
+  <div class="app">
+    <div class="topbar">
+      <a class="home-btn" href="../index.html">← 返回首页</a>
+      <div class="title-center">
+        <h1>推箱子</h1>
+        <span id="levelTitle">第 1 关 · 初入工坊</span>
+      </div>
+      <div class="top-right">
+        <button class="icon-btn" id="levelsBtn" title="选择关卡">🗺️</button>
+        <button class="icon-btn" id="soundBtn" title="开关音效">🔊</button>
+      </div>
     </div>
 
-    <div id="controls">
-        <button class="btn" id="btn-up">▲</button>
-        <button class="btn" id="btn-left">◀</button>
-        <button class="btn" id="btn-down">▼</button>
-        <button class="btn" id="btn-right">▶</button>
+    <div class="hud">
+      <div class="hud-card"><div class="hud-lbl">当前关卡</div><div class="hud-val" id="hudLevel">1/20</div></div>
+      <div class="hud-card"><div class="hud-lbl">移动步数</div><div class="hud-val" id="hudSteps">0</div></div>
+      <div class="hud-card"><div class="hud-lbl">推箱次数</div><div class="hud-val" id="hudPushes">0</div></div>
+      <div class="hud-card"><div class="hud-lbl">本关最佳</div><div class="hud-val" id="hudBest">--</div></div>
     </div>
 
-    <div class="action-btns">
-        <button class="text-btn" onclick="game.resetLevel()">↺ 重置本关</button>
-        </div>
-
-    <div id="win-modal">
-        <div class="modal-content">
-            <h2>🎉 恭喜过关!</h2>
-            <p>你完成了本关挑战。</p>
-            <button class="next-btn" onclick="game.nextLevel()">下一关</button>
-        </div>
+    <div class="stage-wrap" id="stageWrap">
+      <canvas id="gameCanvas"></canvas>
     </div>
 
-    <script>
-        
-        const levels = [
-            // === 第1-5关：新手入门 (教学关) ===
-            // 第1关：初次见面 (直线推)
-            [
-                "#####",
-                "#@  #",
-                "# $ #",
-                "#  !#",
-                "#####"
-            ],
-            // 第2关：简单转弯 (学会不要推到死角)
-            [
-                "  #####",
-                "###   #",
-                "# ! $ #",
-                "#  @  #",
-                "#######"
-            ],
-            // 第3关：双箱子 (简单的顺序判断)
-            [
-                "######",
-                "#    #",
-                "# $! #",
-                "# @$!#",
-                "#    #",
-                "######"
-            ],
-            // 第4关：分离目标 (学会分头行动)
-            [
-                "#######",
-                "#     #",
-                "#  $  #",
-                "##!@!##",
-                "#  $  #",
-                "#     #",
-                "#######"
-            ],
-            // 第5关：T字路口 (空间利用)
-            [
-                "  #### ",
-                "###  # ",
-                "# !@$# ",
-                "# $   #",
-                "# !   #",
-                "#######"
-            ],
+    <div class="toolbar">
+      <button class="btn" id="prevBtn">◀ 上一关</button>
+      <button class="btn" id="undoBtn" disabled>↩ 撤销 (Z)</button>
+      <button class="btn" id="resetBtn">↺ 重置 (R)</button>
+      <button class="btn" id="nextBtn">下一关 ▶</button>
+    </div>
 
-            // === 第6-10关：初级挑战 (开始需要思考) ===
-            // 第6关：小仓库 (经典的3箱子布局)
-            [
-                "  ####  ",
-                "###  ###",
-                "#      #",
-                "# !$$! #",
-                "##  @###",
-                " # $!#  ",
-                "  ####  "
-            ],
-            // 第7关：走廊 (狭窄通道的处理)
-            [
-                "######  ",
-                "# !  ###",
-                "# $  @ #",
-                "# $ ####",
-                "###!#   ",
-                "  ###   "
-            ],
-            // 第8关：回旋镖 (需要绕路)
-            [
-                "#######",
-                "#  !  #",
-                "# $#$ #",
-                "# !@! #",
-                "# $#$ #",
-                "#  !  #",
-                "#######"
-            ],
-            // 第9关：四方阵 (容易把自己堵死)
-            [
-                "#########",
-                "#   !   #",
-                "# $ # $ #",
-                "## ### ##",
-                "#   @   #",
-                "## ###  #",
-                "#   !   #",
-                "#########"
-            ],
-            // 第10关：经典微缩 (看似简单，步步惊心)
-            [
-                "  ##### ",
-                "###   # ",
-                "# ! $ # ",
-                "#  #$ # ",
-                "### ! # ",
-                "  # @ # ",
-                "  ##### "
-            ],
+    <div class="dpad-wrap">
+      <div class="dpad">
+        <button class="dpad-btn" style="grid-area:up" data-dir="0,-1">▲</button>
+        <button class="dpad-btn" style="grid-area:left" data-dir="-1,0">◀</button>
+        <button class="dpad-btn" style="grid-area:down" data-dir="0,1">▼</button>
+        <button class="dpad-btn" style="grid-area:right" data-dir="1,0">▶</button>
+      </div>
+    </div>
 
-            // === 第11-15关：中级挑战 (逻辑进阶) ===
-            // 第11关：U型陷阱
-            [
-                "  #######",
-                "  #  !! #",
-                "### $#$ #",
-                "#  $@$  #",
-                "#  !#!  #",
-                "#       #",
-                "#########"
-            ],
-            // 第12关：错位对齐
-            [
-                "#######",
-                "#     #",
-                "# $!$ #",
-                "##$@$##",
-                "# ! ! #",
-                "#  !  #",
-                "#######"
-            ],
-            // 第13关：不要进房间 (门前清理)
-            [
-                "#######",
-                "#  !  #",
-                "# $#$ #",
-                "# !$! #",
-                "## @ ##",
-                " #   # ",
-                " ##### "
-            ],
-            // 第14关：H型结构
-            [
-                " ####### ",
-                " #  !  # ",
-                "## $#$ ##",
-                "#  !@!  #",
-                "## $#$ ##",
-                " #  !  # ",
-                " ####### "
-            ],
-            // 第15关：著名的 Microban 改版
-            [
-                "########",
-                "#      #",
-                "# !  ! #",
-                "#  $$  #",
-                "## @  ##",
-                " # $$ # ",
-                " #!  !# ",
-                " ###### "
-            ],
+    <div class="hint-foot">支持 方向键 / WASD / 滑动屏幕 / Z 撤销 / R 重置</div>
+  </div>
 
-            // === 第16-20关：高级挑战 (烧脑时刻) ===
-            // 第16关：三重门
-            [
-                "   #####",
-                "####   #",
-                "#   $@ #",
-                "#   $ ##",
-                "##$##  #",
-                "# ! !  #",
-                "#  !   #",
-                "####### "
-            ],
-            // 第17关：螺旋迷宫
-            [
-                "########",
-                "#  ! ! #",
-                "#  $ $  #",
-                "###   ###",
-                "#  $ $  #",
-                "# @! !  #",
-                "########"
-            ],
-            // 第18关：拥挤的房间 (稍微动错一步就死)
-            [
-                "  ######",
-                "###    #",
-                "#   $# #",
-                "# $  $ #",
-                "## !# @#",
-                " # !!###",
-                "  ####  "
-            ],
-            // 第19关：对称的谎言 (解法不对称)
-            [
-                "#########",
-                "#!  !  !#",
-                "# $ $ $ #",
-                "# # @ # #",
-                "# $ $ $ #",
-                "#!  !  !#",
-                "#########"
-            ],
-            // 第20关：最终试炼 (综合能力)
-            [
-                "  ######  ",
-                "  #!   #  ",
-                "### #$ ## ",
-                "#   $  !# ",
-                "# ! #$! # ",
-                "##  @  ## ",
-                " # $#$ #  ",
-                " #  !  #  ",
-                " #######  "
-            ],
+  <!-- 过关弹窗 -->
+  <div class="modal-bg" id="winModal">
+    <div class="modal">
+      <div style="font-size:48px;margin-bottom:6px">🏆</div>
+      <h2 id="winTitle">完美过关！</h2>
+      <p id="winDesc">共移动 0 步，推箱 0 次。</p>
+      <div style="display:flex;gap:10px;justify-content:center">
+        <button class="btn" id="replayBtn">再玩本关</button>
+        <button class="btn btn-gold" id="nextLvlBtn">进入下一关 →</button>
+      </div>
+    </div>
+  </div>
 
-            // === 第21-30关：超难挑战 (全新复杂地图) ===
-            // 第21关：仓库迷宫（多房间、需要绕行）
-            [
-                "   #########   ",
-                "   #   !   #   ",
-                " ### $$$ $ ### ",
-                " #  #   #  @ # ",
-                " #  #   #   !!# ",
-                " ###! $  ##### ",
-                "   #!    #     ",
-                "   ########    "
-            ],
+  <!-- 选关弹窗 -->
+  <div class="modal-bg" id="levelsModal">
+    <div class="modal">
+      <h2>🗺️ 关卡选择</h2>
+      <p>绿色边框表示已通关，共 20 个精选经典解谜关卡</p>
+      <div class="level-grid" id="levelGrid"></div>
+      <button class="btn" id="closeLevelsBtn">关闭</button>
+    </div>
+  </div>
 
-            // 第22关：桥洞（狭窄桥上多箱）
-            [
-                "  #######  ",
-                "  #  !  #  ",
-                "### $$$ ### ",
-                "#   #@#   # ",
-                "#  ! # !  # ",
-                "###   ###  ",
-                "  #######  "
-            ],
+<script>
+(() => {
+  // 20 个 100% 经典可解推箱子关卡 (# 墙, @ 玩家, + 玩家在目标, $ 箱子, * 箱子在目标, . 目标)
+  const LEVELS = [
+    { name: '初入工坊', map: [
+      '#####',
+      '#@  #',
+      '# $ #',
+      '#  .#',
+      '#####'
+    ]},
+    { name: '优雅转弯', map: [
+      '  #####',
+      '###   #',
+      '# . $ #',
+      '#  @  #',
+      '#######'
+    ]},
+    { name: '双箱起步', map: [
+      '######',
+      '#    #',
+      '# $. #',
+      '# @$.#',
+      '#    #',
+      '######'
+    ]},
+    { name: '南北呼应', map: [
+      '#######',
+      '#     #',
+      '#  $  #',
+      '##.@.##',
+      '#  $  #',
+      '#     #',
+      '#######'
+    ]},
+    { name: '微缩仓库 I', map: [
+      '####  ',
+      '# .#  ',
+      '#  ###',
+      '#*@  #',
+      '#  $ #',
+      '#  ###',
+      '####  '
+    ]},
+    { name: '十字交汇', map: [
+      '  #### ',
+      '###  # ',
+      '# .@$# ',
+      '# $   #',
+      '# .   #',
+      '#######'
+    ]},
+    { name: '微缩仓库 II', map: [
+      '######',
+      '# .  #',
+      '# #@ #',
+      '# $* #',
+      '# .$ #',
+      '#    #',
+      '######'
+    ]},
+    { name: '狭长走廊', map: [
+      '######  ',
+      '# .  ###',
+      '# $  @ #',
+      '# $ ####',
+      '###.#   ',
+      '  ###   '
+    ]},
+    { name: '对称之厅', map: [
+      '#######',
+      '#  .  #',
+      '# $#$ #',
+      '# .@. #',
+      '# $#$ #',
+      '#  .  #',
+      '#######'
+    ]},
+    { name: '微缩仓库 III', map: [
+      '  ####  ',
+      '###  ###',
+      '#      #',
+      '# .$$. #',
+      '##  @###',
+      ' # $.#  ',
+      '  ####  '
+    ]},
+    { name: '借道回旋', map: [
+      '  ##### ',
+      '###   # ',
+      '# . $ # ',
+      '#  #$ # ',
+      '### . # ',
+      '  # @ # ',
+      '  ##### '
+    ]},
+    { name: '石柱迷阵', map: [
+      '#######',
+      '#  .  #',
+      '# $#$ #',
+      '# .$. #',
+      '## @ ##',
+      ' #   # ',
+      ' ##### '
+    ]},
+    { name: '双门大厅', map: [
+      '########',
+      '#      #',
+      '# .  . #',
+      '#  $$  #',
+      '## @  ##',
+      ' # $$ # ',
+      ' #.  .# ',
+      ' ###### '
+    ]},
+    { name: '步步为营', map: [
+      '  ######',
+      '###    #',
+      '#   $# #',
+      '# $  $ #',
+      '## .# @#',
+      ' # ..###',
+      '  ####  '
+    ]},
+    { name: '三重石门', map: [
+      '   #####',
+      '####   #',
+      '#   $@ #',
+      '#   $ ##',
+      '##$##  #',
+      '# . .  #',
+      '#  .   #',
+      '####### '
+    ]},
+    { name: 'H型密室', map: [
+      ' ####### ',
+      ' #  .  # ',
+      '## $#$ ##',
+      '#  .@.  #',
+      '## $#$ ##',
+      ' #  .  # ',
+      ' ####### '
+    ]},
+    { name: '螺旋工坊', map: [
+      '########',
+      '#  . . #',
+      '#  $ $ #',
+      '###  ###',
+      '#  $ $ #',
+      '# @. . #',
+      '########'
+    ]},
+    { name: '微缩仓库 IV', map: [
+      '  ###### ',
+      '###    # ',
+      '# . ## # ',
+      '# . $@ # ',
+      '# . $$## ',
+      '###   #  ',
+      '  #####  '
+    ]},
+    { name: '双翼展翅', map: [
+      '#########',
+      '#.  .  .#',
+      '# $ $ $ #',
+      '# # @ # #',
+      '# $ $ $ #',
+      '#.  .  .#',
+      '#########'
+    ]},
+    { name: '古堡终章', map: [
+      '  ######  ',
+      '  #.   #  ',
+      '### #$ ## ',
+      '#   $  .# ',
+      '# . #$. # ',
+      '##  @  ## ',
+      ' # $#$ #  ',
+      ' #  .  #  ',
+      ' #######  '
+    ]}
+  ];
 
-            // 第23关：环形塞车（需要分阶段清理）
-            [
-                "   #########   ",
-                "  ##  !  ! ##  ",
-                " ## $$ # $$ ## ",
-                " #! $ ### $ !# ",
-                " #  #  @  #  # ",
-                " ##!  ###  !## ",
-                "  ###########  "
-            ],
+  const SAVE_KEY = 'webgames_sokoban_best_v2';
+  let bestRecords = {};
+  try { bestRecords = JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch {}
 
-            // 第24关：对角线推法（对角操作与顺序）
-            [
-                "#########",
-                "#  $ @! #",
-                "# ## ## #",
-                "# $ ! $ #",
-                "# # # # #",
-                "#! !  $ #",
-                "#########"
-            ],
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
 
-            // 第25关：四角收纳（同时管理四个角落）
-            [
-                "#############",
-                "# !   $   ! #",
-                "#   ### # # #",
-                "# $ #   # $ #",
-                "##  ! @ !  ##",
-                "# $ #   # $ #",
-                "#   ### # # #",
-                "# !   $   ! #",
-                "#############"
-            ],
+  let levelIdx = 0;
+  let walls = [];
+  let targets = [];
+  let boxes = [];
+  let player = { x: 0, y: 0, dirX: 0, dirY: 1 };
+  let rows = 0, cols = 0;
+  let steps = 0, pushes = 0;
+  let undoStack = [];
+  let particles = [];
+  let soundOn = true;
+  let won = false;
+  let animTime = 0;
 
-            // 第26关：密集房间（微妙推法）
-            [
-                "  ########  ",
-                "  #!  $ !#  ",
-                "### $$ $ ###",
-                "#! $ # $ !#",
-                "# #  @  # #",
-                "###  $  ###",
-                "  #! ! !#  ",
-                "  ########  "
-            ],
+  // Web Audio
+  let audioCtx = null;
+  function beep(freq, dur, type = 'triangle', vol = 0.14) {
+    if (!soundOn) return;
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(g);
+    g.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.01);
+  }
 
-            // 第27关：交错走廊（多路径误导）
-            [
-                "#############",
-                "######   ####",
-                "#   # !     #",
-                "# $ # # # $ #",
-                "# # # $ # # #",
-                "# !     # !  #",
-                "##  @####    #",
-                "#############"
-            ],
+  function loadLevel(idx) {
+    levelIdx = (idx + LEVELS.length) % LEVELS.length;
+    const raw = LEVELS[levelIdx].map;
+    rows = raw.length;
+    cols = Math.max(...raw.map(r => r.length));
+    walls = Array.from({ length: rows }, () => Array(cols).fill(false));
+    targets = Array.from({ length: rows }, () => Array(cols).fill(false));
+    boxes = [];
+    undoStack = [];
+    steps = 0;
+    pushes = 0;
+    won = false;
+    particles = [];
 
-            // 第28关：镜像谜题（看似对称但解法不对称）
-            [
-                "  ############  ",
-                "  #  !  !  ! #  ",
-                "### $ $ $ $ ### ",
-                "#   # # # #   # ",
-                "# $   @   $   # ",
-                "###!  #!#  !### ",
-                "  ############  "
-            ],
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const ch = raw[y][x] || ' ';
+        if (ch === '#') walls[y][x] = true;
+        if (ch === '.' || ch === '*' || ch === '+') targets[y][x] = true;
+        if (ch === '$' || ch === '*') boxes.push({ x, y });
+        if (ch === '@' || ch === '+') player = { x, y, dirX: 0, dirY: 1 };
+      }
+    }
 
-            // 第29关：阶梯陷阱（一步错全盘皆输）
-            [
-                "########",
-                "# ! $ !#",
-                "# $   !#",
-                "# #$# !#",
-                "# $@$ !#",
-                "#  $$ !#",
-                "#  !   #",
-                "########"
-            ],
+    // 计算内部可达地板（用于只渲染房间内木地板，不画外部虚空）
+    computeFloorMask();
+    document.getElementById('winModal').classList.remove('show');
+    updateHUD();
+    resizeCanvas();
+  }
 
-            // 第30关：终极迷宫（多房间、多箱、需要回溯）
-            [
-                "    ###########    ",
-                "    #!!!   !!!#    ",
-                "  ### $$ # $$ ###  ",
-                "  #   #  !  #   #  ",
-                "### $ #  @  # $ ###",
-                "#   #  $$$  #   # ",
-                "#  !#       # ! # ",
-                "################# "
-            ]
-        ];
-
-        class Sokoban {
-            constructor() {
-                this.currentLevel = 0;
-                this.steps = 0;
-                this.map = []; // 当前地图状态
-                this.playerPos = {x: 0, y: 0};
-                this.boardEl = document.getElementById('game-board');
-                this.stepEl = document.getElementById('step-count');
-                this.levelEl = document.getElementById('level-num');
-                this.modal = document.getElementById('win-modal');
-                
-                this.init();
-            }
-
-            init() {
-                this.loadLevel(this.currentLevel);
-                this.setupInputs();
-            }
-
-            // 解析关卡并渲染
-            loadLevel(levelIndex) {
-                if (levelIndex >= levels.length) {
-                    alert("恭喜！你通关了所有关卡！");
-                    this.currentLevel = 0;
-                }
-                
-                // 深拷贝地图数据，防止修改原始数据
-                const rawMap = levels[this.currentLevel];
-                this.map = rawMap.map(row => row.split(''));
-                
-                // 找出最长的一行，用于设置Grid列数
-                let maxCol = 0;
-                this.map.forEach(row => maxCol = Math.max(maxCol, row.length));
-
-                // 补齐短行（用空格填充），避免数组越界风险
-                for(let y=0; y<this.map.length; y++) {
-                    while(this.map[y].length < maxCol) {
-                        this.map[y].push(' ');
-                    }
-                    // 查找玩家初始位置
-                    for(let x=0; x<maxCol; x++) {
-                        if (this.map[y][x] === '@' || this.map[y][x] === '+') {
-                            this.playerPos = {x, y};
-                        }
-                    }
-                }
-
-                this.steps = 0;
-                this.updateUI();
-                this.render();
-                this.modal.classList.remove('show');
-            }
-
-            // 渲染网格
-            render() {
-                this.boardEl.innerHTML = '';
-                const rows = this.map.length;
-                const cols = this.map[0].length;
-
-                // 设置CSS Grid
-                this.boardEl.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
-                this.boardEl.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
-
-                for (let y = 0; y < rows; y++) {
-                    for (let x = 0; x < cols; x++) {
-                        const cellType = this.map[y][x];
-                        const cellDiv = document.createElement('div');
-                        cellDiv.className = 'cell';
-                        
-                        // 基础图层
-                        const floorDiv = document.createElement('div');
-                        floorDiv.className = 'floor'; 
-                        
-                        // 根据字符判定类型
-                        if (cellType === '#') {
-                            cellDiv.classList.add('wall');
-                        } else {
-                            cellDiv.classList.add('floor'); // 地板背景
-                            
-                            if (cellType === '!' || cellType === '*' || cellType === '+') {
-                                cellDiv.classList.add('target'); // 目标点标记
-                            }
-
-                            if (cellType === '$') {
-                                const box = document.createElement('div');
-                                box.className = 'box';
-                                cellDiv.appendChild(box);
-                            } else if (cellType === '*') {
-                                const box = document.createElement('div');
-                                box.className = 'box ok';
-                                cellDiv.appendChild(box);
-                            } else if (cellType === '@' || cellType === '+') {
-                                const player = document.createElement('div');
-                                player.className = 'player';
-                                cellDiv.appendChild(player);
-                            }
-                        }
-                        this.boardEl.appendChild(cellDiv);
-                    }
-                }
-            }
-
-            // 移动逻辑
-            move(dx, dy) {
-                const x = this.playerPos.x;
-                const y = this.playerPos.y;
-                const newX = x + dx;
-                const newY = y + dy;
-
-                // 边界检查（理论上墙壁包裹不会越界，但为了安全）
-                if (this.isOutOfBounds(newX, newY)) return;
-
-                const targetCell = this.map[newY][newX];
-
-                // 1. 如果前方是墙，不能移动
-                if (targetCell === '#') return;
-
-                // 2. 如果前方是箱子 ($ 或 *)
-                if (targetCell === '$' || targetCell === '*') {
-                    const boxNewX = newX + dx;
-                    const boxNewY = newY + dy;
-
-                    // 检查箱子后方是否有障碍
-                    if (this.isOutOfBounds(boxNewX, boxNewY)) return;
-                    const boxTargetCell = this.map[boxNewY][boxNewX];
-
-                    // 箱子后面如果是墙或另一个箱子，推不动
-                    if (boxTargetCell === '#' || boxTargetCell === '$' || boxTargetCell === '*') {
-                        return;
-                    }
-
-                    // 移动箱子
-                    // 更新箱子新位置状态
-                    if (boxTargetCell === '!') this.map[boxNewY][boxNewX] = '*';
-                    else this.map[boxNewY][boxNewX] = '$';
-
-                    // 更新箱子原位置（即人将要去的位置）状态（暂时清除箱子，稍后人会过去）
-                    if (targetCell === '*') this.map[newY][newX] = '!'; // 箱子原来在目标点
-                    else this.map[newY][newX] = ' '; // 箱子原来在普通地
-                }
-
-                // 3. 移动玩家
-                // 更新玩家旧位置
-                const currentCell = this.map[y][x];
-                if (currentCell === '+') this.map[y][x] = '!'; // 离开目标点
-                else this.map[y][x] = ' '; // 离开普通地
-
-                // 更新玩家新位置
-                // 注意：这里需要重新获取newX, newY的内容，因为如果是推箱子，上面已经修改过该位置的状态了
-                const nextSpot = this.map[newY][newX]; 
-                if (nextSpot === '!' || nextSpot === '*') { 
-                    // 这里有个逻辑细节：如果推箱子，箱子已经移走了，这里只可能是'!'或者' '。
-                    // 但如果前方本来就是空的目标点 '!'
-                   this.map[newY][newX] = '+';
-                } else {
-                   this.map[newY][newX] = '@';
-                }
-
-                this.playerPos = {x: newX, y: newY};
-                this.steps++;
-                this.updateUI();
-                this.render();
-                this.checkWin();
-            }
-
-            isOutOfBounds(x, y) {
-                return y < 0 || y >= this.map.length || x < 0 || x >= this.map[0].length;
-            }
-
-            checkWin() {
-                // 检查是否所有箱子都在目标点
-                // 只要地图里还有普通箱子 '$'，就没赢
-                // 如果全是到位箱子 '*'，则胜利
-                let hasUnfinishedBox = false;
-                for(let row of this.map) {
-                    if (row.includes('$')) {
-                        hasUnfinishedBox = true;
-                        break;
-                    }
-                }
-
-                if (!hasUnfinishedBox) {
-                    setTimeout(() => {
-                        this.modal.classList.add('show');
-                    }, 200);
-                }
-            }
-
-            nextLevel() {
-                this.currentLevel++;
-                this.loadLevel(this.currentLevel);
-            }
-
-            resetLevel() {
-                if(confirm("确定要重置本关吗？")) {
-                    this.loadLevel(this.currentLevel);
-                }
-            }
-
-            updateUI() {
-                this.stepEl.innerText = this.steps;
-                this.levelEl.innerText = this.currentLevel + 1;
-            }
-
-            setupInputs() {
-                // 键盘监听
-                document.addEventListener('keydown', (e) => {
-                    switch(e.key) {
-                        case 'ArrowUp': case 'w': this.move(0, -1); break;
-                        case 'ArrowDown': case 's': this.move(0, 1); break;
-                        case 'ArrowLeft': case 'a': this.move(-1, 0); break;
-                        case 'ArrowRight': case 'd': this.move(1, 0); break;
-                    }
-                });
-
-                // 触摸按钮监听
-                const bindBtn = (id, dx, dy) => {
-                    const btn = document.getElementById(id);
-                    // 阻止默认行为（比如双击缩放）
-                    btn.addEventListener('touchstart', (e) => { e.preventDefault(); this.move(dx, dy); });
-                    btn.addEventListener('click', () => this.move(dx, dy));
-                };
-
-                bindBtn('btn-up', 0, -1);
-                bindBtn('btn-down', 0, 1);
-                bindBtn('btn-left', -1, 0);
-                bindBtn('btn-right', 1, 0);
-            }
+  let floorMask = [];
+  function computeFloorMask() {
+    floorMask = Array.from({ length: rows }, () => Array(cols).fill(false));
+    const q = [{ x: player.x, y: player.y }];
+    floorMask[player.y][player.x] = true;
+    while (q.length) {
+      const cur = q.shift();
+      for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        const nx = cur.x + dx, ny = cur.y + dy;
+        if (nx >= 0 && nx < cols && ny >= 0 && ny < rows && !walls[ny][nx] && !floorMask[ny][nx]) {
+          floorMask[ny][nx] = true;
+          q.push({ x: nx, y: ny });
         }
+      }
+    }
+  }
 
-        // 启动游戏
-        const game = new Sokoban();
+  let tileSize = 48;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  function resizeCanvas() {
+    const wrap = document.getElementById('stageWrap');
+    const maxW = Math.min(wrap.clientWidth - 24, 640);
+    const maxH = Math.min(window.innerHeight * 0.52, 480);
+    tileSize = Math.floor(Math.min(maxW / cols, maxH / rows, 58));
+    tileSize = Math.max(tileSize, 26);
+    const w = tileSize * cols;
+    const h = tileSize * rows;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
 
-    </script>
+  function findBox(x, y) {
+    return boxes.findIndex(b => b.x === x && b.y === y);
+  }
+
+  function spawnDust(gx, gy, color = '#f6c453', count = 10) {
+    const cx = (gx + 0.5) * tileSize;
+    const cy = (gy + 0.5) * tileSize;
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = 0.8 + Math.random() * 2.4;
+      particles.push({ x: cx, y: cy, vx: Math.cos(a)*s, vy: Math.sin(a)*s, life: 1, r: 2 + Math.random()*3, color });
+    }
+  }
+
+  function move(dx, dy) {
+    if (won) return;
+    player.dirX = dx;
+    player.dirY = dy;
+    const nx = player.x + dx;
+    const ny = player.y + dy;
+    if (nx < 0 || nx >= cols || ny < 0 || ny >= rows || walls[ny][nx]) {
+      beep(110, 0.05, 'square', 0.05);
+      return;
+    }
+
+    const boxIdx = findBox(nx, ny);
+    if (boxIdx !== -1) {
+      const bx = nx + dx;
+      const by = ny + dy;
+      if (bx < 0 || bx >= cols || by < 0 || by >= rows || walls[by][bx] || findBox(bx, by) !== -1) {
+        beep(110, 0.05, 'square', 0.05);
+        return;
+      }
+      // 保存撤销快照
+      undoStack.push({
+        px: player.x, py: player.y,
+        boxes: boxes.map(b => ({ ...b })),
+        steps, pushes
+      });
+      boxes[boxIdx].x = bx;
+      boxes[boxIdx].y = by;
+      player.x = nx;
+      player.y = ny;
+      steps++;
+      pushes++;
+
+      if (targets[by][bx]) {
+        beep(580, 0.12, 'sine', 0.18);
+        spawnDust(bx, by, '#34d399', 14);
+      } else {
+        beep(220, 0.07, 'triangle', 0.14);
+        spawnDust(bx, by, '#e2b879', 6);
+      }
+    } else {
+      undoStack.push({
+        px: player.x, py: player.y,
+        boxes: boxes.map(b => ({ ...b })),
+        steps, pushes
+      });
+      player.x = nx;
+      player.y = ny;
+      steps++;
+      beep(310, 0.04, 'sine', 0.07);
+    }
+
+    updateHUD();
+    checkWin();
+  }
+
+  function undo() {
+    if (!undoStack.length || won) return;
+    const snap = undoStack.pop();
+    player.x = snap.px;
+    player.y = snap.py;
+    boxes = snap.boxes;
+    steps = snap.steps;
+    pushes = snap.pushes;
+    updateHUD();
+  }
+
+  function checkWin() {
+    if (boxes.length > 0 && boxes.every(b => targets[b.y][b.x])) {
+      won = true;
+      const prevBest = bestRecords[levelIdx];
+      if (!prevBest || steps < prevBest) {
+        bestRecords[levelIdx] = steps;
+        localStorage.setItem(SAVE_KEY, JSON.stringify(bestRecords));
+      }
+      updateHUD();
+      boxes.forEach(b => spawnDust(b.x, b.y, '#fde047', 16));
+      [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.25, 'triangle', 0.16), i * 100));
+
+      document.getElementById('winTitle').textContent = levelIdx === LEVELS.length - 1 ? '🎊 全部 20 关通关！' : `🎉 第 ${levelIdx + 1} 关完成！`;
+      document.getElementById('winDesc').textContent = `移动 ${steps} 步 · 推箱 ${pushes} 次 · 本关最佳 ${bestRecords[levelIdx]} 步`;
+      document.getElementById('nextLvlBtn').textContent = levelIdx === LEVELS.length - 1 ? '回到第 1 关' : '进入下一关 →';
+      setTimeout(() => document.getElementById('winModal').classList.add('show'), 360);
+    }
+  }
+
+  function updateHUD() {
+    document.getElementById('levelTitle').textContent = `第 ${levelIdx + 1} 关 · ${LEVELS[levelIdx].name}`;
+    document.getElementById('hudLevel').textContent = `${levelIdx + 1}/${LEVELS.length}`;
+    document.getElementById('hudSteps').textContent = steps;
+    document.getElementById('hudPushes').textContent = pushes;
+    document.getElementById('hudBest').textContent = bestRecords[levelIdx] ? `${bestRecords[levelIdx]}步` : '--';
+    document.getElementById('undoBtn').disabled = undoStack.length === 0 || won;
+  }
+
+  // ===== 精致 Canvas 渲染 =====
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+  }
+
+  function render(ts) {
+    animTime = ts * 0.003;
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    const W = tileSize * cols, H = tileSize * rows;
+    ctx.clearRect(0, 0, W, H);
+
+    // 1. 地板 & 墙壁 & 目标点
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const px = x * tileSize, py = y * tileSize;
+        if (walls[y][x]) {
+          // 立体石砖墙
+          const g = ctx.createLinearGradient(px, py, px, py + tileSize);
+          g.addColorStop(0, '#5a536e');
+          g.addColorStop(1, '#363047');
+          ctx.fillStyle = g;
+          roundRect(px + 1, py + 1, tileSize - 2, tileSize - 2, 6);
+          ctx.fill();
+          // 石砖顶部高光与接缝
+          ctx.fillStyle = 'rgba(255,255,255,0.12)';
+          ctx.fillRect(px + 3, py + 2, tileSize - 6, 3);
+          ctx.strokeStyle = 'rgba(0,0,0,0.32)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(px + 2, py + tileSize * 0.5);
+          ctx.lineTo(px + tileSize - 2, py + tileSize * 0.5);
+          ctx.moveTo(px + tileSize * 0.5, py + 2);
+          ctx.lineTo(px + tileSize * 0.5, py + tileSize * 0.5);
+          ctx.stroke();
+        } else if (floorMask[y][x]) {
+          // 暖色木地板
+          ctx.fillStyle = (x + y) % 2 === 0 ? '#2a2438' : '#262033';
+          ctx.fillRect(px, py, tileSize, tileSize);
+          ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+          ctx.strokeRect(px + 0.5, py + 0.5, tileSize - 1, tileSize - 1);
+
+          // 目标点发光符文
+          if (targets[y][x]) {
+            const pulse = 0.72 + Math.sin(animTime * 2) * 0.18;
+            const cx = px + tileSize / 2, cy = py + tileSize / 2;
+            const rad = tileSize * 0.28;
+            const rg = ctx.createRadialGradient(cx, cy, 2, cx, cy, rad * 1.4);
+            rg.addColorStop(0, `rgba(52, 211, 153, ${0.75 * pulse})`);
+            rg.addColorStop(1, 'rgba(52, 211, 153, 0)');
+            ctx.fillStyle = rg;
+            ctx.beginPath();
+            ctx.arc(cx, cy, rad * 1.4, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#34d399';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(cx, cy, rad * 0.75, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+      }
+    }
+
+    // 2. 箱子
+    boxes.forEach(b => {
+      const onTarget = targets[b.y][b.x];
+      const px = b.x * tileSize + tileSize * 0.1;
+      const py = b.y * tileSize + tileSize * 0.1;
+      const s = tileSize * 0.8;
+
+      ctx.save();
+      ctx.shadowColor = onTarget ? 'rgba(52, 211, 153, 0.55)' : 'rgba(0,0,0,0.45)';
+      ctx.shadowBlur = onTarget ? 14 : 8;
+      const g = ctx.createLinearGradient(px, py, px + s, py + s);
+      if (onTarget) {
+        g.addColorStop(0, '#4ade80');
+        g.addColorStop(1, '#16a34a');
+      } else {
+        g.addColorStop(0, '#f0b35e');
+        g.addColorStop(1, '#b56e28');
+      }
+      ctx.fillStyle = g;
+      roundRect(px, py, s, s, 8);
+      ctx.fill();
+      ctx.restore();
+
+      // 木箱交叉加固条
+      ctx.strokeStyle = onTarget ? 'rgba(255,255,255,0.45)' : 'rgba(92, 46, 12, 0.45)';
+      ctx.lineWidth = 2;
+      roundRect(px + 3, py + 3, s - 6, s - 6, 5);
+      ctx.stroke();
+
+      if (onTarget) {
+        // 完成勾号
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(px + s * 0.28, py + s * 0.52);
+        ctx.lineTo(px + s * 0.45, py + s * 0.68);
+        ctx.lineTo(px + s * 0.74, py + s * 0.34);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(px + 6, py + 6);
+        ctx.lineTo(px + s - 6, py + s - 6);
+        ctx.moveTo(px + s - 6, py + 6);
+        ctx.lineTo(px + 6, py + s - 6);
+        ctx.stroke();
+      }
+    });
+
+    // 3. 玩家角色（可爱工坊守护者）
+    {
+      const cx = (player.x + 0.5) * tileSize;
+      const cy = (player.y + 0.5) * tileSize + Math.sin(animTime * 2.5) * 1.4;
+      const r = tileSize * 0.34;
+      ctx.save();
+      ctx.shadowColor = 'rgba(56, 189, 248, 0.5)';
+      ctx.shadowBlur = 12;
+      const pg = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, 2, cx, cy, r);
+      pg.addColorStop(0, '#7dd3fc');
+      pg.addColorStop(1, '#0284c7');
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // 眼睛随朝向偏移
+      const ex = player.dirX * r * 0.24;
+      const ey = player.dirY * r * 0.24;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(cx - r * 0.28 + ex, cy - r * 0.1 + ey, r * 0.2, 0, Math.PI * 2);
+      ctx.arc(cx + r * 0.28 + ex, cy - r * 0.1 + ey, r * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(cx - r * 0.28 + ex * 1.35, cy - r * 0.1 + ey * 1.35, r * 0.1, 0, Math.PI * 2);
+      ctx.arc(cx + r * 0.28 + ex * 1.35, cy - r * 0.1 + ey * 1.35, r * 0.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 4. 粒子
+    particles.forEach(p => {
+      p.x += p.vx; p.y += p.vy; p.life -= 0.035;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+    particles = particles.filter(p => p.life > 0);
+
+    ctx.restore();
+    requestAnimationFrame(render);
+  }
+
+  // 选关弹窗
+  function openLevelsModal() {
+    const grid = document.getElementById('levelGrid');
+    grid.innerHTML = '';
+    LEVELS.forEach((lvl, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'lvl-item' + (bestRecords[i] ? ' cleared' : '') + (i === levelIdx ? ' current' : '');
+      btn.innerHTML = `<span class="lvl-num">${i + 1}</span><span class="lvl-best">${bestRecords[i] ? bestRecords[i] + '步' : '未通关'}</span>`;
+      btn.onclick = () => {
+        document.getElementById('levelsModal').classList.remove('show');
+        loadLevel(i);
+      };
+      grid.appendChild(btn);
+    });
+    document.getElementById('levelsModal').classList.add('show');
+  }
+
+  // 键盘与触控
+  window.addEventListener('keydown', (e) => {
+    const map = { ArrowUp:[0,-1], KeyW:[0,-1], ArrowDown:[0,1], KeyS:[0,1], ArrowLeft:[-1,0], KeyA:[-1,0], ArrowRight:[1,0], KeyD:[1,0] };
+    if (map[e.code]) { e.preventDefault(); move(...map[e.code]); }
+    else if (e.code === 'KeyZ') undo();
+    else if (e.code === 'KeyR') loadLevel(levelIdx);
+  });
+
+  let sx = 0, sy = 0;
+  const stageWrap = document.getElementById('stageWrap');
+  stageWrap.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; });
+  stageWrap.addEventListener('pointerup', e => {
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (Math.hypot(dx, dy) < 24) return;
+    if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 1 : -1, 0);
+    else move(0, dy > 0 ? 1 : -1);
+  });
+
+  document.querySelectorAll('.dpad-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      const [dx, dy] = b.dataset.dir.split(',').map(Number);
+      move(dx, dy);
+    });
+  });
+
+  document.getElementById('undoBtn').onclick = undo;
+  document.getElementById('resetBtn').onclick = () => loadLevel(levelIdx);
+  document.getElementById('prevBtn').onclick = () => loadLevel(levelIdx - 1);
+  document.getElementById('nextBtn').onclick = () => loadLevel(levelIdx + 1);
+  document.getElementById('replayBtn').onclick = () => loadLevel(levelIdx);
+  document.getElementById('nextLvlBtn').onclick = () => loadLevel(levelIdx + 1);
+  document.getElementById('levelsBtn').onclick = openLevelsModal;
+  document.getElementById('closeLevelsBtn').onclick = () => document.getElementById('levelsModal').classList.remove('show');
+  document.getElementById('soundBtn').onclick = (e) => {
+    soundOn = !soundOn;
+    e.currentTarget.textContent = soundOn ? '🔊' : '🔇';
+  };
+
+  window.addEventListener('resize', resizeCanvas);
+  loadLevel(0);
+  requestAnimationFrame(render);
+})();
+</script>
 </body>
 </html>
